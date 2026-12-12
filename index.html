@@ -79,7 +79,7 @@
           <span class="nav-chip nav-chip-new">Live</span>
         </button>
 
-        <div class="nav-group-label nav-group-spaced">Phase 2 &amp; 3 · Analytics</div>
+        <div class="nav-group-label nav-group-spaced">Analytics &amp; Explainability</div>
 
         <button class="side-link" id="tab-btn-phase2" role="tab" aria-selected="false" aria-controls="tab-phase2" data-tab="phase2" tabindex="-1">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -106,6 +106,19 @@
           </svg>
           <span>Phase 3 · ContigClust</span>
           <span class="nav-chip">Ph 3</span>
+        </button>
+
+        <button class="side-link" id="tab-btn-xai" role="tab" aria-selected="false" aria-controls="tab-xai" data-tab="xai" tabindex="-1">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="5" r="2.5" />
+            <circle cx="5" cy="18" r="2.5" />
+            <circle cx="19" cy="18" r="2.5" />
+            <line x1="10.8" y1="7.2" x2="6.2" y2="15.8" />
+            <line x1="13.2" y1="7.2" x2="17.8" y2="15.8" />
+            <line x1="7.5" y1="18" x2="16.5" y2="18" />
+          </svg>
+          <span>Explainable AI · XAI</span>
+          <span class="nav-chip nav-chip-new">SHAP</span>
         </button>
 
         <div class="nav-group-label nav-group-spaced">Research Overview</div>
@@ -138,7 +151,7 @@
 
       <div class="sidebar-actions">
         <div class="sidebar-upload-group">
-          <label class="btn btn-secondary btn-full file-btn" for="cluster-file-input" title="Upload p1_final_summary.json, window_analytics_10kb.tsv, p2_seqclust_summary.json, or p3_contigclust_summary.json">
+          <label class="btn btn-secondary btn-full file-btn" for="cluster-file-input" title="Upload p1_final_summary.json, window_analytics_10kb.tsv, p2_seqclust_summary.json, p3_contigclust_summary.json, xai_report.json, or xai_shap_values.tsv">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="17 8 12 3 7 8" />
@@ -147,7 +160,7 @@
             <span>Import Cluster Output</span>
             <input type="file" id="cluster-file-input" class="sr-only" accept=".json,.tsv" />
           </label>
-          <p class="sidebar-upload-hint">Accepts Phase 1–3 JSON or TSV outputs</p>
+          <p class="sidebar-upload-hint">Accepts Phase 1–3 &amp; XAI JSON/TSV outputs</p>
         </div>
 
         <a class="btn btn-primary btn-full" href="https://github.com/Anas7271/adaptive-genomic-bam-hadoop" target="_blank" rel="noopener noreferrer" aria-label="View source repository on GitHub">
@@ -802,6 +815,153 @@
           </section>
         </section>
 
+        <!-- TAB XAI: EXPLAINABLE AI (SHAP, DECISION TRACE & PHASE 3 RULES) -->
+        <section id="tab-xai" class="panel" role="tabpanel" aria-labelledby="tab-btn-xai">
+          <div class="kpi-grid" id="sec-xai-kpis">
+            <article class="kpi-card accent-green">
+              <div class="kpi-label">Shapley Additivity Proof</div>
+              <div class="kpi-value positive" id="xai-kpi-additivity">—</div>
+              <div class="kpi-sub" id="xai-kpi-additivity-sub">Awaiting XAI audit data</div>
+            </article>
+            <article class="kpi-card accent-teal">
+              <div class="kpi-label">Top Workload Driver</div>
+              <div class="kpi-value kpi-value-compact" id="xai-kpi-driver">—</div>
+              <div class="kpi-sub" id="xai-kpi-driver-sub">Global mean |SHAP| share</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">OOF Model Fidelity</div>
+              <div class="kpi-value" id="xai-kpi-r2">—</div>
+              <div class="kpi-sub" id="xai-kpi-r2-sub">LOO CV R² vs. linear baseline</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Explainability Scope</div>
+              <div class="kpi-value kpi-value-compact" id="xai-kpi-scope">—</div>
+              <div class="kpi-sub" id="xai-kpi-scope-sub">Chromosomes &amp; contigs audited</div>
+            </article>
+          </div>
+
+          <div class="grid-2 xai-core-grid">
+            <section class="card" id="sec-xai-global">
+              <div class="card-head">
+                <div>
+                  <h2>Global Feature Attribution</h2>
+                  <p class="card-desc" id="xai-global-desc">Exact TreeSHAP, read-space coalition SHAP, OOF permutation, and Gini (MDI) importance</p>
+                </div>
+                <div class="viewer-controls">
+                  <label class="btn btn-secondary btn-sm file-btn" for="xai-file-input" title="Upload xai_report.json or xai_shap_values.tsv">
+                    <span>Import XAI File</span>
+                    <input type="file" id="xai-file-input" class="sr-only" accept=".json,.tsv" />
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-xai-reset" hidden>Reset</button>
+                  <span class="pill pill-verified" id="xai-source-pill">Verified XAI Audit</span>
+                </div>
+              </div>
+
+              <div class="xai-seg-tabs" id="xai-metric-tabs" role="tablist" aria-label="Global attribution metric">
+                <button type="button" class="xai-seg-btn active" role="tab" aria-selected="true" data-xai-metric="shap_log">TreeSHAP (Log)</button>
+                <button type="button" class="xai-seg-btn" role="tab" aria-selected="false" data-xai-metric="shap_reads">Coalition (Reads)</button>
+                <button type="button" class="xai-seg-btn" role="tab" aria-selected="false" data-xai-metric="perm">OOF Permutation</button>
+                <button type="button" class="xai-seg-btn" role="tab" aria-selected="false" data-xai-metric="mdi">MDI Gini</button>
+              </div>
+
+              <div class="xai-global-bars" id="xai-global-bars"></div>
+
+              <div class="xai-model-meta" id="xai-model-meta"></div>
+
+              <div class="callout">
+                <strong>Why Exact TreeSHAP &amp; OOF Permutation Beat Raw MDI (Gini):</strong> Impurity-based Gini (MDI) importance is evaluated in-sample and favors high-cardinality splits. GenoBalance pairs exact <strong>TreeSHAP</strong> (satisfying Shapley efficiency, missingness, and consistency axioms to <code>&lt; 1e-9</code> error) with <strong>out-of-fold permutation ΔR²</strong> so workload drivers are audited without data leakage.
+              </div>
+            </section>
+
+            <section class="card" id="sec-xai-waterfall">
+              <div class="card-head">
+                <div>
+                  <h2>Local Chromosome SHAP Waterfall</h2>
+                  <p class="card-desc">Additive attribution from baseline <code>E[f(X)]</code> to exact Random Forest output <code>f(x)</code></p>
+                </div>
+                <span class="pill pill-interactive" id="xai-local-tier-pill">Select Chrom</span>
+              </div>
+
+              <div class="xai-waterfall-controls">
+                <div class="xai-wf-top-row">
+                  <div class="xai-select-wrap">
+                    <label for="xai-chrom-select" class="sr-only">Select chromosome to explain</label>
+                    <select id="xai-chrom-select" class="select-compact"></select>
+                  </div>
+                  <div class="xai-seg-tabs xai-space-toggle" id="xai-space-tabs" role="group" aria-label="SHAP attribution space">
+                    <button type="button" class="xai-seg-btn active" data-xai-space="log" aria-pressed="true">Log-Space + ×Factor</button>
+                    <button type="button" class="xai-seg-btn" data-xai-space="reads" aria-pressed="false">Raw Read-Count SHAP</button>
+                  </div>
+                </div>
+                <div class="range-presets" id="xai-quick-chips" role="group" aria-label="Quick highlight chromosomes"></div>
+              </div>
+
+              <div class="xai-waterfall" id="xai-waterfall-chart"></div>
+
+              <div class="callout" id="xai-local-rationale">—</div>
+            </section>
+          </div>
+
+          <section class="card" id="sec-xai-trace">
+            <div class="card-head">
+              <div>
+                <h2>End-to-End Pipeline Decision Trace &amp; Audit Table</h2>
+                <p class="card-desc">Audit how Stage 1.2 cost predictions drive Stage 1.3 LPT packing, Stage 1.4 HLPT node placement, and Stage 1.5 YARN execution</p>
+              </div>
+              <span class="pill pill-verified" id="xai-trace-chrom-pill">Selected: —</span>
+            </div>
+
+            <div class="xai-stepper" id="xai-decision-stepper"></div>
+
+            <div class="lab-subhead">All-Chromosomes SHAP &amp; Scheduling Audit (click or press Enter on any row to inspect)</div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Chrom</th>
+                    <th>Tier</th>
+                    <th class="num">Actual Reads</th>
+                    <th class="num">Predicted Cost</th>
+                    <th>Top +Driver (×Factor)</th>
+                    <th>Top −Driver</th>
+                    <th>LPT Mapper</th>
+                    <th>HLPT Node</th>
+                  </tr>
+                </thead>
+                <tbody id="xai-audit-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card" id="sec-xai-phase3">
+            <div class="card-head">
+              <div>
+                <h2>Phase 3 (ContigClust) Rule-Margin &amp; Counterfactual Transparency</h2>
+                <p class="card-desc">Deterministic priority-rule margins and minimum-perturbation class-flip counterfactuals for segmented genomic contigs</p>
+              </div>
+              <div class="viewer-controls">
+                <label for="xai-p3-select" class="sr-only">Select Phase 3 contig</label>
+                <select id="xai-p3-select" class="select-compact"></select>
+                <span class="pill pill-verified" id="xai-p3-count-pill">—</span>
+              </div>
+            </div>
+
+            <div class="xai-p3-summary" id="xai-p3-meta"></div>
+
+            <div class="grid-2 xai-p3-grid">
+              <div class="xai-p3-col">
+                <div class="col-title adaptive-text">Priority Rule-Margin Meters</div>
+                <div class="xai-rule-list" id="xai-p3-rules"></div>
+              </div>
+              <div class="xai-p3-col">
+                <div class="col-title baseline-text">Nearest Class-Flip Counterfactual</div>
+                <div id="xai-p3-counterfactual"></div>
+                <div class="callout" id="xai-p3-rationale">—</div>
+              </div>
+            </div>
+          </section>
+        </section>
+
         <!-- TAB 7: RESEARCH GAP & ROADMAP -->
         <section id="tab-architecture" class="panel" role="tabpanel" aria-labelledby="tab-btn-architecture">
           <section class="card research-banner" id="sec-motivation">
@@ -842,7 +1002,7 @@
               <ol class="pipeline-list">
                 <li><span class="step-num">0</span><div><strong>Parallel Data Ingestion (<code>dl.sh</code>):</strong> Streams 15.1 GB NA12878 BAM + 8.4 MB <code>.bai</code> from 1000 Genomes AWS S3 via 16-connection <code>aria2c</code> into HDFS <code>/genomic_input/</code>.</div></li>
                 <li><span class="step-num">1.1</span><div><strong>Index Probe &amp; Sampling (<code>Phase1/p11.sh</code>):</strong> Runs <code>idxstats</code> + 2% filtered <code>samp.bam</code> and extracts normalized per-chromosome workload features.</div></li>
-                <li><span class="step-num">1.2</span><div><strong>ML Workload Modeling (<code>Phase1/p12.sh</code>):</strong> Trains a 100-tree Random Forest cost regressor (5-fold CV) generating <code>cost_pred.tsv</code>.</div></li>
+                <li><span class="step-num">1.2</span><div><strong>ML Workload Modeling &amp; XAI Audit (<code>Phase1/p12.sh</code>):</strong> Trains a 100-tree Random Forest cost regressor generating <code>cost_pred.tsv</code> alongside exact TreeSHAP attributions and Stage 1.2–1.4 decision traces (<code>s2_xai.py</code>).</div></li>
                 <li><span class="step-num">1.3</span><div><strong>Chromosome LPT Partitioner (<code>Phase1/p13.sh</code>):</strong> Packs 171.5M reads across 6 mappers, lowering imbalance from <code>459.1%</code> to <code>1.2%</code>.</div></li>
                 <li><span class="step-num">1.4</span><div><strong>HLPT Node Scheduler (<code>Phase1/p14.sh</code>):</strong> Profiles cluster node vCPU/RAM and builds a capacity-weighted execution schedule.</div></li>
                 <li><span class="step-num">1.5</span><div><strong>Distributed Base Profiler MR (<code>Phase1/p15s.sh</code> / <code>p15a.sh</code>):</strong> Compiled C Mapper + open-addressed Combiner + custom Java <code>BucketPartitioner</code> + Python Reducer on YARN (<code>1.1118x</code> speedup).</div></li>
@@ -894,7 +1054,7 @@
                 </table>
               </div>
               <div class="callout">
-                <strong>Complete 3-Phase Prototype:</strong> Explore Phase 1 adaptive partitioning in the <strong>Partitioning Sandbox</strong>, cross-sample bitmask clustering in <strong>Phase 2 · SeqClust</strong>, and 6-class genomic segmentation in <strong>Phase 3 · ContigClust</strong> directly from the sidebar.
+                <strong>Complete 3-Phase Prototype:</strong> Explore Phase 1 adaptive partitioning in the <strong>Partitioning Sandbox</strong>, cross-sample bitmask clustering in <strong>Phase 2 · SeqClust</strong>, 6-class genomic segmentation in <strong>Phase 3 · ContigClust</strong>, and exact TreeSHAP &amp; rule-margin audits in <strong>Explainable AI · XAI</strong> directly from the sidebar.
               </div>
             </section>
           </div>

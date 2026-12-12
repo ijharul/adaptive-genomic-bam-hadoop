@@ -1,0 +1,2454 @@
+{
+  "schema_version": "1.0",
+  "module": "genobalance_xai",
+  "title": "GenoBalance Explainable AI (XAI) Attribution & Decision Audit",
+  "provenance": "GenoBalance Final Year Group Research Project \u2014 Computed directly via real Stage 1.2 (s2_rf_cost.py) -> Stage 1.3 (s3_partitioner.py, 6 mappers) -> Stage 1.4 (s4_hlpt_scheduler.py, 3-node Hadoop cluster @ speed 7.83) -> s2_xai.py over the 25-chromosome GRCh37/NA12878 profile (166,468,409 mapped reads; exact verified chr1-5 idxstats + ~1020x MT) and the 120-bp Phase 3 ContigClust locus.",
+  "model_summary": {
+    "model": "RandomForestRegressor",
+    "target_transform": "log1p",
+    "n_estimators": 100,
+    "n_samples": 25,
+    "features": [
+      "log_len",
+      "mean_depth",
+      "breadth_pct",
+      "mapped_ratio"
+    ],
+    "cv_strategy": "LeaveOneOut",
+    "r2_cv": 0.8203,
+    "r2_train": 0.9409,
+    "mae_cv_reads": 1027241.49,
+    "baseline_linear_cv_r2": -231.7736,
+    "base_value_log": 15.3488185412339,
+    "base_value_reads": 6301813.7783086905
+  },
+  "efficiency_audit": {
+    "tree_shap_max_abs_err_log": 1.0658141036401503e-14,
+    "coalition_shap_max_abs_err_reads": 1.862645149230957e-09,
+    "all_axioms_passed": true
+  },
+  "global_importance": [
+    {
+      "feature": "log_len",
+      "label": "Log Chromosome Length",
+      "mean_abs_shap_log": 0.668111,
+      "shap_log_share_pct": 89.79,
+      "mean_abs_shap_reads": 2920283.67,
+      "shap_reads_share_pct": 88.95,
+      "mdi_importance": 0.848268,
+      "mdi_share_pct": 84.83,
+      "perm_importance_r2_drop": 1.636319,
+      "perm_importance_std": 0.256939,
+      "direction": "positive",
+      "spearman_corr": 0.9977
+    },
+    {
+      "feature": "mean_depth",
+      "label": "Mean Read Depth",
+      "mean_abs_shap_log": 0.041051,
+      "shap_log_share_pct": 5.52,
+      "mean_abs_shap_reads": 148663.39,
+      "shap_reads_share_pct": 4.53,
+      "mdi_importance": 0.093344,
+      "mdi_share_pct": 9.33,
+      "perm_importance_r2_drop": 0.025862,
+      "perm_importance_std": 0.016815,
+      "direction": "positive",
+      "spearman_corr": 0.6892
+    },
+    {
+      "feature": "breadth_pct",
+      "label": "Reference Breadth (%)",
+      "mean_abs_shap_log": 0.021167,
+      "shap_log_share_pct": 2.84,
+      "mean_abs_shap_reads": 160586.35,
+      "shap_reads_share_pct": 4.89,
+      "mdi_importance": 0.033311,
+      "mdi_share_pct": 3.33,
+      "perm_importance_r2_drop": 0.014704,
+      "perm_importance_std": 0.008308,
+      "direction": "positive",
+      "spearman_corr": 0.9006
+    },
+    {
+      "feature": "mapped_ratio",
+      "label": "Mapped Read Ratio",
+      "mean_abs_shap_log": 0.013784,
+      "shap_log_share_pct": 1.85,
+      "mean_abs_shap_reads": 53462.1,
+      "shap_reads_share_pct": 1.63,
+      "mdi_importance": 0.025077,
+      "mdi_share_pct": 2.51,
+      "perm_importance_r2_drop": 0.00853,
+      "perm_importance_std": 0.004533,
+      "direction": "negative",
+      "spearman_corr": -0.1812
+    }
+  ],
+  "local_explanations": [
+    {
+      "chrom": "3",
+      "length_bp": 198022430,
+      "mapped_reads": 11279581,
+      "pred_cost_reads": 10921339,
+      "model_fit_reads": 11246852.265187332,
+      "group": "Heavy",
+      "features": {
+        "log_len": 8.2967,
+        "mean_depth": 4.8326,
+        "breadth_pct": 97.62,
+        "mapped_ratio": 0.9952
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 16.23559893772751,
+      "shap_log": {
+        "log_len": 0.7977517728691046,
+        "mean_depth": 0.039109240283865095,
+        "breadth_pct": 0.044692974634477904,
+        "mapped_ratio": 0.005226408706157917
+      },
+      "multiplicative_factors": {
+        "log_len": 2.220543027309799,
+        "mean_depth": 1.0398840746771914,
+        "breadth_pct": 1.0457067521193228,
+        "mapped_ratio": 1.0052400902047898
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 4323726.493306361,
+        "mean_depth": 176494.5580408362,
+        "breadth_pct": 436137.105255757,
+        "mapped_ratio": 8680.330275687698
+      },
+      "uncertainty": {
+        "p10_reads": 10369452.93,
+        "median_reads": 11168378.94,
+        "p90_reads": 12421016.36,
+        "std_reads": 855657.94
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Heavy",
+        "stage_1_2_rank": 1,
+        "stage_1_3_mapper": "mapper_1",
+        "stage_1_3_bucket_load_before": 0,
+        "stage_1_3_bucket_load_after": 10921339,
+        "stage_1_3_margin_vs_next_bucket": 0,
+        "stage_1_4_node": "hadoop-slave2",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6760.73,
+        "stage_1_5_note": "High-volume Heavy-tier autosome (198,022,430 bp, 4.83x depth); Stage 1.5 applies contiguous bedcov prefix-sum slicing so each mapper executes a single sequential samtools scan without 100-kb fragmentation overhead."
+      },
+      "rationale": "chr3 predicted at 10,921,339 reads (Heavy tier, rank #1). Primary upward driver is Log Chromosome Length (log_len=8.297: TreeSHAP +0.7978 log1p, 2.22x multiplier, +4,323,726 reads). Assigned by Stage 1.3 LPT to mapper_1 and scheduled onto hadoop-slave2."
+    },
+    {
+      "chrom": "5",
+      "length_bp": 180915260,
+      "mapped_reads": 10351158,
+      "pred_cost_reads": 10796443,
+      "model_fit_reads": 10611810.618146168,
+      "group": "Heavy",
+      "features": {
+        "log_len": 8.2575,
+        "mean_depth": 4.8542,
+        "breadth_pct": 97.74,
+        "mapped_ratio": 0.9948
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 16.17747824230555,
+      "shap_log": {
+        "log_len": 0.7492043831649702,
+        "mean_depth": 0.03252571941562458,
+        "breadth_pct": 0.04068494955311329,
+        "mapped_ratio": 0.006244648937934292
+      },
+      "multiplicative_factors": {
+        "log_len": 2.11531636561905,
+        "mean_depth": 1.0330604625136974,
+        "breadth_pct": 1.0415239212740528,
+        "mapped_ratio": 1.006264187407234
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 3826289.0656252196,
+        "mean_depth": 95186.34960286273,
+        "breadth_pct": 371038.08151751384,
+        "mapped_ratio": 17483.34309188152
+      },
+      "uncertainty": {
+        "p10_reads": 9720572.36,
+        "median_reads": 10666127.5,
+        "p90_reads": 11704583.55,
+        "std_reads": 799313.18
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Heavy",
+        "stage_1_2_rank": 2,
+        "stage_1_3_mapper": "mapper_2",
+        "stage_1_3_bucket_load_before": 0,
+        "stage_1_3_bucket_load_after": 10796443,
+        "stage_1_3_margin_vs_next_bucket": 0,
+        "stage_1_4_node": "hadoop-slave1",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6737.32,
+        "stage_1_5_note": "High-volume Heavy-tier autosome (180,915,260 bp, 4.85x depth); Stage 1.5 applies contiguous bedcov prefix-sum slicing so each mapper executes a single sequential samtools scan without 100-kb fragmentation overhead."
+      },
+      "rationale": "chr5 predicted at 10,796,443 reads (Heavy tier, rank #2). Primary upward driver is Log Chromosome Length (log_len=8.258: TreeSHAP +0.7492 log1p, 2.12x multiplier, +3,826,289 reads). Assigned by Stage 1.3 LPT to mapper_2 and scheduled onto hadoop-slave1."
+    },
+    {
+      "chrom": "4",
+      "length_bp": 191154276,
+      "mapped_reads": 10999219,
+      "pred_cost_reads": 10779693,
+      "model_fit_reads": 10919764.709557952,
+      "group": "Heavy",
+      "features": {
+        "log_len": 8.2814,
+        "mean_depth": 4.8818,
+        "breadth_pct": 97.81,
+        "mapped_ratio": 0.9951
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 16.20608507288219,
+      "shap_log": {
+        "log_len": 0.7765858058725817,
+        "mean_depth": 0.03392349880270652,
+        "breadth_pct": 0.04152457161691671,
+        "mapped_ratio": 0.005232655356080256
+      },
+      "multiplicative_factors": {
+        "log_len": 2.174036995650108,
+        "mean_depth": 1.0345054627943433,
+        "breadth_pct": 1.042398774960167,
+        "mapped_ratio": 1.0052463696073337
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 4107547.7341672187,
+        "mean_depth": 115557.09029285033,
+        "breadth_pct": 386471.10677175474,
+        "mapped_ratio": 8375.000017437618
+      },
+      "uncertainty": {
+        "p10_reads": 10164270.15,
+        "median_reads": 10848747.35,
+        "p90_reads": 11942926.92,
+        "std_reads": 823613.96
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Heavy",
+        "stage_1_2_rank": 3,
+        "stage_1_3_mapper": "mapper_3",
+        "stage_1_3_bucket_load_before": 0,
+        "stage_1_3_bucket_load_after": 10779693,
+        "stage_1_3_margin_vs_next_bucket": 0,
+        "stage_1_4_node": "hadoop-slave1",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6737.32,
+        "stage_1_5_note": "High-volume Heavy-tier autosome (191,154,276 bp, 4.88x depth); Stage 1.5 applies contiguous bedcov prefix-sum slicing so each mapper executes a single sequential samtools scan without 100-kb fragmentation overhead."
+      },
+      "rationale": "chr4 predicted at 10,779,693 reads (Heavy tier, rank #3). Primary upward driver is Log Chromosome Length (log_len=8.281: TreeSHAP +0.7766 log1p, 2.17x multiplier, +4,107,548 reads). Assigned by Stage 1.3 LPT to mapper_3 and scheduled onto hadoop-slave1."
+    },
+    {
+      "chrom": "6",
+      "length_bp": 171115067,
+      "mapped_reads": 9812450,
+      "pred_cost_reads": 10567231,
+      "model_fit_reads": 10077488.851974651,
+      "group": "Heavy",
+      "features": {
+        "log_len": 8.2333,
+        "mean_depth": 4.8651,
+        "breadth_pct": 97.35,
+        "mapped_ratio": 0.995
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 16.125814766974656,
+      "shap_log": {
+        "log_len": 0.7001609022963047,
+        "mean_depth": 0.03604204029031162,
+        "breadth_pct": 0.03722051589321418,
+        "mapped_ratio": 0.003572767260919216
+      },
+      "multiplicative_factors": {
+        "log_len": 2.014076750974271,
+        "mean_depth": 1.0366994287197617,
+        "breadth_pct": 1.0379218738734677,
+        "mapped_ratio": 1.003579157201527
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 3333891.5634446237,
+        "mean_depth": 136580.75350513082,
+        "breadth_pct": 313343.462758363,
+        "mapped_ratio": -8140.706042156788
+      },
+      "uncertainty": {
+        "p10_reads": 8989743.62,
+        "median_reads": 10168380.23,
+        "p90_reads": 11099717.95,
+        "std_reads": 841517.31
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Heavy",
+        "stage_1_2_rank": 4,
+        "stage_1_3_mapper": "mapper_4",
+        "stage_1_3_bucket_load_before": 0,
+        "stage_1_3_bucket_load_after": 10567231,
+        "stage_1_3_margin_vs_next_bucket": 0,
+        "stage_1_4_node": "hadoop-slave2",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6760.73,
+        "stage_1_5_note": "High-volume Heavy-tier autosome (171,115,067 bp, 4.87x depth); Stage 1.5 applies contiguous bedcov prefix-sum slicing so each mapper executes a single sequential samtools scan without 100-kb fragmentation overhead."
+      },
+      "rationale": "chr6 predicted at 10,567,231 reads (Heavy tier, rank #4). Primary upward driver is Log Chromosome Length (log_len=8.233: TreeSHAP +0.7002 log1p, 2.01x multiplier, +3,333,892 reads). Assigned by Stage 1.3 LPT to mapper_4 and scheduled onto hadoop-slave2."
+    },
+    {
+      "chrom": "2",
+      "length_bp": 243199373,
+      "mapped_reads": 13721856,
+      "pred_cost_reads": 10412849,
+      "model_fit_reads": 11585455.48345131,
+      "group": "Heavy",
+      "features": {
+        "log_len": 8.386,
+        "mean_depth": 4.7869,
+        "breadth_pct": 97.18,
+        "mapped_ratio": 0.9947
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 16.265261118046123,
+      "shap_log": {
+        "log_len": 0.828049290364444,
+        "mean_depth": 0.0413191269149017,
+        "breadth_pct": 0.028413661275923506,
+        "mapped_ratio": 0.018660498256954546
+      },
+      "multiplicative_factors": {
+        "log_len": 2.2888495018106267,
+        "mean_depth": 1.0421846416514948,
+        "breadth_pct": 1.0288211798918292,
+        "mapped_ratio": 1.018835693400745
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 4626518.752420701,
+        "mean_depth": 232310.25267925818,
+        "breadth_pct": 273084.38297351205,
+        "mapped_ratio": 151728.31706914824
+      },
+      "uncertainty": {
+        "p10_reads": 9332782.8,
+        "median_reads": 11947314.71,
+        "p90_reads": 13266683.15,
+        "std_reads": 1639952.27
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Heavy",
+        "stage_1_2_rank": 5,
+        "stage_1_3_mapper": "mapper_5",
+        "stage_1_3_bucket_load_before": 0,
+        "stage_1_3_bucket_load_after": 10412849,
+        "stage_1_3_margin_vs_next_bucket": 0,
+        "stage_1_4_node": "hadoop-master",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 7762.28,
+        "stage_1_5_note": "High-volume Heavy-tier autosome (243,199,373 bp, 4.79x depth); Stage 1.5 applies contiguous bedcov prefix-sum slicing so each mapper executes a single sequential samtools scan without 100-kb fragmentation overhead."
+      },
+      "rationale": "chr2 predicted at 10,412,849 reads (Heavy tier, rank #5). Primary upward driver is Log Chromosome Length (log_len=8.386: TreeSHAP +0.8280 log1p, 2.29x multiplier, +4,626,519 reads). Assigned by Stage 1.3 LPT to mapper_5 and scheduled onto hadoop-master."
+    },
+    {
+      "chrom": "1",
+      "length_bp": 249250621,
+      "mapped_reads": 12826609,
+      "pred_cost_reads": 8871130,
+      "model_fit_reads": 10708565.481362104,
+      "group": "Medium",
+      "features": {
+        "log_len": 8.3966,
+        "mean_depth": 4.3659,
+        "breadth_pct": 91.42,
+        "mapped_ratio": 0.994
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 16.18655458485309,
+      "shap_log": {
+        "log_len": 0.806281815187954,
+        "mean_depth": 0.029851350879710057,
+        "breadth_pct": -0.017052357993734203,
+        "mapped_ratio": 0.018655235545260215
+      },
+      "multiplicative_factors": {
+        "log_len": 2.2395653686506707,
+        "mean_depth": 1.0303013691777325,
+        "breadth_pct": 0.9830922105515814,
+        "mapped_ratio": 1.0188303315763356
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 4364562.873655066,
+        "mean_depth": 77306.61384066365,
+        "breadth_pct": -179067.42628145963,
+        "mapped_ratio": 143949.64183914365
+      },
+      "uncertainty": {
+        "p10_reads": 7499965.29,
+        "median_reads": 11877823.1,
+        "p90_reads": 13266683.15,
+        "std_reads": 2483012.93
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": "breadth_pct",
+      "decision_trace": {
+        "stage_1_2_tier": "Medium",
+        "stage_1_2_rank": 6,
+        "stage_1_3_mapper": "mapper_6",
+        "stage_1_3_bucket_load_before": 0,
+        "stage_1_3_bucket_load_after": 8871130,
+        "stage_1_3_margin_vs_next_bucket": 10412849,
+        "stage_1_4_node": "hadoop-master",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 7762.28,
+        "stage_1_5_note": "Standard Medium-tier contig (4.37x depth, 91.4% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr1 predicted at 8,871,130 reads (Medium tier, rank #6). Primary upward driver is Log Chromosome Length (log_len=8.397: TreeSHAP +0.8063 log1p, 2.24x multiplier, +4,364,563 reads), tempered by Reference Breadth (%) (breadth_pct=91.420: -0.0171 log1p, 0.98x). Assigned by Stage 1.3 LPT to mapper_6 and scheduled onto hadoop-master."
+    },
+    {
+      "chrom": "7",
+      "length_bp": 159138663,
+      "mapped_reads": 9086420,
+      "pred_cost_reads": 8779832,
+      "model_fit_reads": 8832809.29354978,
+      "group": "Medium",
+      "features": {
+        "log_len": 8.2018,
+        "mean_depth": 4.8442,
+        "breadth_pct": 96.48,
+        "mapped_ratio": 0.9949
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.993983788484268,
+      "shap_log": {
+        "log_len": 0.5963484324236141,
+        "mean_depth": 0.03499200271549609,
+        "breadth_pct": 0.007616332250575065,
+        "mapped_ratio": 0.006208479860676478
+      },
+      "multiplicative_factors": {
+        "log_len": 1.8154773437023648,
+        "mean_depth": 1.0356114266872913,
+        "breadth_pct": 1.0076454102848287,
+        "mapped_ratio": 1.0062277924182885
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 2356189.833181109,
+        "mean_depth": 127819.14532425448,
+        "breadth_pct": 35098.97727244665,
+        "mapped_ratio": 11887.559463279244
+      },
+      "uncertainty": {
+        "p10_reads": 7865051.36,
+        "median_reads": 8839125.3,
+        "p90_reads": 9449686.74,
+        "std_reads": 804658.0
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Medium",
+        "stage_1_2_rank": 7,
+        "stage_1_3_mapper": "mapper_6",
+        "stage_1_3_bucket_load_before": 8871130,
+        "stage_1_3_bucket_load_after": 17650962,
+        "stage_1_3_margin_vs_next_bucket": 1541719,
+        "stage_1_4_node": "hadoop-master",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 7762.28,
+        "stage_1_5_note": "Standard Medium-tier contig (4.84x depth, 96.5% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr7 predicted at 8,779,832 reads (Medium tier, rank #7). Primary upward driver is Log Chromosome Length (log_len=8.202: TreeSHAP +0.5963 log1p, 1.82x multiplier, +2,356,190 reads). Assigned by Stage 1.3 LPT to mapper_6 and scheduled onto hadoop-master."
+    },
+    {
+      "chrom": "X",
+      "length_bp": 155270560,
+      "mapped_reads": 8946120,
+      "pred_cost_reads": 8607136,
+      "model_fit_reads": 8754693.322415346,
+      "group": "Medium",
+      "features": {
+        "log_len": 8.1911,
+        "mean_depth": 4.8882,
+        "breadth_pct": 96.24,
+        "mapped_ratio": 0.995
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.985100608462673,
+      "shap_log": {
+        "log_len": 0.5824903030521539,
+        "mean_depth": 0.04044146237911199,
+        "breadth_pct": 0.006840671797711552,
+        "mapped_ratio": 0.0065096299997881414
+      },
+      "multiplicative_factors": {
+        "log_len": 1.7904917504617908,
+        "mean_depth": 1.041270354429197,
+        "breadth_pct": 1.006864122635699,
+        "mapped_ratio": 1.0065308636906407
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 2232843.957774488,
+        "mean_depth": 175308.44271229184,
+        "breadth_pct": 31298.28133506382,
+        "mapped_ratio": 13428.862284812532
+      },
+      "uncertainty": {
+        "p10_reads": 8034091.81,
+        "median_reads": 8804048.37,
+        "p90_reads": 9405797.19,
+        "std_reads": 499537.26
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Medium",
+        "stage_1_2_rank": 8,
+        "stage_1_3_mapper": "mapper_5",
+        "stage_1_3_bucket_load_before": 10412849,
+        "stage_1_3_bucket_load_after": 19019985,
+        "stage_1_3_margin_vs_next_bucket": 154382,
+        "stage_1_4_node": "hadoop-master",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 7762.28,
+        "stage_1_5_note": "Sex chromosome (Medium tier, 96.2% reference breadth); co-packed via Stage 1.3 LPT with complementary autosomes and streamed contiguously in Stage 1.5."
+      },
+      "rationale": "chrX predicted at 8,607,136 reads (Medium tier, rank #8). Primary upward driver is Log Chromosome Length (log_len=8.191: TreeSHAP +0.5825 log1p, 1.79x multiplier, +2,232,844 reads). Assigned by Stage 1.3 LPT to mapper_5 and scheduled onto hadoop-master."
+    },
+    {
+      "chrom": "8",
+      "length_bp": 146364022,
+      "mapped_reads": 8394115,
+      "pred_cost_reads": 8222934,
+      "model_fit_reads": 8339320.463259805,
+      "group": "Medium",
+      "features": {
+        "log_len": 8.1654,
+        "mean_depth": 4.8657,
+        "breadth_pct": 97.04,
+        "mapped_ratio": 0.995
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.936492411703714,
+      "shap_log": {
+        "log_len": 0.5303147127688019,
+        "mean_depth": 0.040703111860415815,
+        "breadth_pct": 0.009414823020957738,
+        "mapped_ratio": 0.007241222819629166
+      },
+      "multiplicative_factors": {
+        "log_len": 1.6994670684528634,
+        "mean_depth": 1.0415428379233584,
+        "breadth_pct": 1.009459281881783,
+        "mapped_ratio": 1.0072675038709427
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 1805126.95724943,
+        "mean_depth": 165143.99773290256,
+        "breadth_pct": 48873.42557523415,
+        "mapped_ratio": 18362.30439354774
+      },
+      "uncertainty": {
+        "p10_reads": 7585111.77,
+        "median_reads": 8511587.62,
+        "p90_reads": 8908500.32,
+        "std_reads": 619762.95
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Medium",
+        "stage_1_2_rank": 9,
+        "stage_1_3_mapper": "mapper_4",
+        "stage_1_3_bucket_load_before": 10567231,
+        "stage_1_3_bucket_load_after": 18790165,
+        "stage_1_3_margin_vs_next_bucket": 212462,
+        "stage_1_4_node": "hadoop-slave2",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6760.73,
+        "stage_1_5_note": "Standard Medium-tier contig (4.87x depth, 97.0% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr8 predicted at 8,222,934 reads (Medium tier, rank #9). Primary upward driver is Log Chromosome Length (log_len=8.165: TreeSHAP +0.5303 log1p, 1.70x multiplier, +1,805,127 reads). Assigned by Stage 1.3 LPT to mapper_4 and scheduled onto hadoop-slave2."
+    },
+    {
+      "chrom": "10",
+      "length_bp": 135534747,
+      "mapped_reads": 7741280,
+      "pred_cost_reads": 7962524,
+      "model_fit_reads": 7845589.027989336,
+      "group": "Medium",
+      "features": {
+        "log_len": 8.1321,
+        "mean_depth": 4.8458,
+        "breadth_pct": 96.76,
+        "mapped_ratio": 0.995
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.87546215202718,
+      "shap_log": {
+        "log_len": 0.4805283537610964,
+        "mean_depth": 0.03474285730801499,
+        "breadth_pct": 0.004635423363167473,
+        "mapped_ratio": 0.006736976360992322
+      },
+      "multiplicative_factors": {
+        "log_len": 1.6169284867910398,
+        "mean_depth": 1.035353440995707,
+        "breadth_pct": 1.00464618355764,
+        "mapped_ratio": 1.006759720833874
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 1409820.604969767,
+        "mean_depth": 109095.23559762756,
+        "breadth_pct": 11729.811583987592,
+        "mapped_ratio": 13129.597529263545
+      },
+      "uncertainty": {
+        "p10_reads": 7508758.21,
+        "median_reads": 7708452.2,
+        "p90_reads": 8500862.68,
+        "std_reads": 449791.51
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Medium",
+        "stage_1_2_rank": 10,
+        "stage_1_3_mapper": "mapper_3",
+        "stage_1_3_bucket_load_before": 10779693,
+        "stage_1_3_bucket_load_after": 18742217,
+        "stage_1_3_margin_vs_next_bucket": 16750,
+        "stage_1_4_node": "hadoop-slave1",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6737.32,
+        "stage_1_5_note": "Standard Medium-tier contig (4.85x depth, 96.8% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr10 predicted at 7,962,524 reads (Medium tier, rank #10). Primary upward driver is Log Chromosome Length (log_len=8.132: TreeSHAP +0.4805 log1p, 1.62x multiplier, +1,409,821 reads). Assigned by Stage 1.3 LPT to mapper_3 and scheduled onto hadoop-slave1."
+    },
+    {
+      "chrom": "11",
+      "length_bp": 135006516,
+      "mapped_reads": 7689510,
+      "pred_cost_reads": 7806872,
+      "model_fit_reads": 7778326.247904235,
+      "group": "Medium",
+      "features": {
+        "log_len": 8.1304,
+        "mean_depth": 4.8322,
+        "breadth_pct": 96.61,
+        "mapped_ratio": 0.9951
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.866851866341207,
+      "shap_log": {
+        "log_len": 0.4766188042400198,
+        "mean_depth": 0.031472121986564724,
+        "breadth_pct": 0.0029879038334829043,
+        "mapped_ratio": 0.00695449504722924
+      },
+      "multiplicative_factors": {
+        "log_len": 1.6106193657464885,
+        "mean_depth": 1.0319726058484555,
+        "breadth_pct": 1.0029923720672513,
+        "mapped_ratio": 1.0069787337045386
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 1374079.513128061,
+        "mean_depth": 86918.72259523105,
+        "breadth_pct": 576.5270356896781,
+        "mapped_ratio": 14937.706836562216
+      },
+      "uncertainty": {
+        "p10_reads": 7457070.49,
+        "median_reads": 7644740.51,
+        "p90_reads": 8178365.19,
+        "std_reads": 767128.37
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Medium",
+        "stage_1_2_rank": 11,
+        "stage_1_3_mapper": "mapper_2",
+        "stage_1_3_bucket_load_before": 10796443,
+        "stage_1_3_bucket_load_after": 18603315,
+        "stage_1_3_margin_vs_next_bucket": 124896,
+        "stage_1_4_node": "hadoop-slave1",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6737.32,
+        "stage_1_5_note": "Standard Medium-tier contig (4.83x depth, 96.6% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr11 predicted at 7,806,872 reads (Medium tier, rank #11). Primary upward driver is Log Chromosome Length (log_len=8.130: TreeSHAP +0.4766 log1p, 1.61x multiplier, +1,374,080 reads). Assigned by Stage 1.3 LPT to mapper_2 and scheduled onto hadoop-slave1."
+    },
+    {
+      "chrom": "12",
+      "length_bp": 133851895,
+      "mapped_reads": 7618940,
+      "pred_cost_reads": 7804034,
+      "model_fit_reads": 7744233.863499881,
+      "group": "Medium",
+      "features": {
+        "log_len": 8.1266,
+        "mean_depth": 4.8291,
+        "breadth_pct": 96.82,
+        "mapped_ratio": 0.9951
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.862459235926465,
+      "shap_log": {
+        "log_len": 0.4752111354401825,
+        "mean_depth": 0.028019999686944033,
+        "breadth_pct": 0.0034550645181981843,
+        "mapped_ratio": 0.00695449504722924
+      },
+      "multiplicative_factors": {
+        "log_len": 1.6083537421148797,
+        "mean_depth": 1.028416252218842,
+        "breadth_pct": 1.0034610401336743,
+        "mapped_ratio": 1.0069787337045386
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 1363589.0768597557,
+        "mean_depth": 59285.293005867934,
+        "breadth_pct": 4665.298431352478,
+        "mapped_ratio": 14880.41689421415
+      },
+      "uncertainty": {
+        "p10_reads": 7457070.49,
+        "median_reads": 7588488.57,
+        "p90_reads": 8131661.41,
+        "std_reads": 771020.75
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": null,
+      "decision_trace": {
+        "stage_1_2_tier": "Medium",
+        "stage_1_2_rank": 12,
+        "stage_1_3_mapper": "mapper_1",
+        "stage_1_3_bucket_load_before": 10921339,
+        "stage_1_3_bucket_load_after": 18725373,
+        "stage_1_3_margin_vs_next_bucket": 6729623,
+        "stage_1_4_node": "hadoop-slave2",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6760.73,
+        "stage_1_5_note": "Standard Medium-tier contig (4.83x depth, 96.8% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr12 predicted at 7,804,034 reads (Medium tier, rank #12). Primary upward driver is Log Chromosome Length (log_len=8.127: TreeSHAP +0.4752 log1p, 1.61x multiplier, +1,363,589 reads). Assigned by Stage 1.3 LPT to mapper_1 and scheduled onto hadoop-slave2."
+    },
+    {
+      "chrom": "9",
+      "length_bp": 141213431,
+      "mapped_reads": 7298640,
+      "pred_cost_reads": 7507905,
+      "model_fit_reads": 7605015.980566509,
+      "group": "Light",
+      "features": {
+        "log_len": 8.1499,
+        "mean_depth": 4.385,
+        "breadth_pct": 84.85,
+        "mapped_ratio": 0.9946
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.844318716489143,
+      "shap_log": {
+        "log_len": 0.4766587760886533,
+        "mean_depth": 0.022486791047314027,
+        "breadth_pct": -0.015449143340171436,
+        "mapped_ratio": 0.011803751459440704
+      },
+      "multiplicative_factors": {
+        "log_len": 1.610683746466682,
+        "mean_depth": 1.0227415247308131,
+        "breadth_pct": 0.9846695824843799,
+        "mapped_ratio": 1.0118736906443901
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": 1379359.489941698,
+        "mean_depth": 12857.235026126105,
+        "breadth_pct": -145806.14484267478,
+        "mapped_ratio": 56791.6221326692
+      },
+      "uncertainty": {
+        "p10_reads": 6694599.38,
+        "median_reads": 7556947.85,
+        "p90_reads": 8775673.38,
+        "std_reads": 1420672.14
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": "breadth_pct",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 13,
+        "stage_1_3_mapper": "mapper_6",
+        "stage_1_3_bucket_load_before": 17650962,
+        "stage_1_3_bucket_load_after": 25158867,
+        "stage_1_3_margin_vs_next_bucket": 952353,
+        "stage_1_4_node": "hadoop-master",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 7762.28,
+        "stage_1_5_note": "Standard Light-tier contig (4.38x depth, 84.8% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr9 predicted at 7,507,905 reads (Light tier, rank #13). Primary upward driver is Log Chromosome Length (log_len=8.150: TreeSHAP +0.4767 log1p, 1.61x multiplier, +1,379,359 reads), tempered by Reference Breadth (%) (breadth_pct=84.850: -0.0154 log1p, 0.98x). Assigned by Stage 1.3 LPT to mapper_6 and scheduled onto hadoop-master."
+    },
+    {
+      "chrom": "13",
+      "length_bp": 115169878,
+      "mapped_reads": 5612480,
+      "pred_cost_reads": 4932902,
+      "model_fit_reads": 5084794.84266092,
+      "group": "Light",
+      "features": {
+        "log_len": 8.0613,
+        "mean_depth": 4.1344,
+        "breadth_pct": 82.65,
+        "mapped_ratio": 0.9948
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.441765437722907,
+      "shap_log": {
+        "log_len": 0.05159095839402083,
+        "mean_depth": 0.032974789082931076,
+        "breadth_pct": -0.001729749484559202,
+        "mapped_ratio": 0.01011089849661289
+      },
+      "multiplicative_factors": {
+        "log_len": 1.0529449561187334,
+        "mean_depth": 1.0335244828128287,
+        "breadth_pct": 0.9982717456698753,
+        "mapped_ratio": 1.01016218634047
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -1261549.9120521327,
+        "mean_depth": 80780.81976148703,
+        "breadth_pct": -60508.500661888305,
+        "mapped_ratio": 24258.65730476333
+      },
+      "uncertainty": {
+        "p10_reads": 4713060.66,
+        "median_reads": 5086776.49,
+        "p90_reads": 5386135.92,
+        "std_reads": 373005.15
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": "breadth_pct",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 14,
+        "stage_1_3_mapper": "mapper_2",
+        "stage_1_3_bucket_load_before": 18603315,
+        "stage_1_3_bucket_load_after": 23536217,
+        "stage_1_3_margin_vs_next_bucket": 122058,
+        "stage_1_4_node": "hadoop-slave1",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6737.32,
+        "stage_1_5_note": "Standard Light-tier contig (4.13x depth, 82.7% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr13 predicted at 4,932,902 reads (Light tier, rank #14). Primary upward driver is Log Chromosome Length (log_len=8.061: TreeSHAP +0.0516 log1p, 1.05x multiplier, -1,261,550 reads). Assigned by Stage 1.3 LPT to mapper_2 and scheduled onto hadoop-slave1."
+    },
+    {
+      "chrom": "14",
+      "length_bp": 107349540,
+      "mapped_reads": 5168920,
+      "pred_cost_reads": 4784690,
+      "model_fit_reads": 5084794.84266092,
+      "group": "Light",
+      "features": {
+        "log_len": 8.0308,
+        "mean_depth": 4.0851,
+        "breadth_pct": 82.12,
+        "mapped_ratio": 0.9948
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.441765437722907,
+      "shap_log": {
+        "log_len": 0.05339067967130209,
+        "mean_depth": 0.031175067805649825,
+        "breadth_pct": -0.001729749484559202,
+        "mapped_ratio": 0.01011089849661289
+      },
+      "multiplicative_factors": {
+        "log_len": 1.0548416698261203,
+        "mean_depth": 1.031666099598034,
+        "breadth_pct": 0.9982717456698753,
+        "mapped_ratio": 1.01016218634047
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -1259974.2469420056,
+        "mean_depth": 79233.2987747838,
+        "breadth_pct": -60520.74557979668,
+        "mapped_ratio": 24242.7580992477
+      },
+      "uncertainty": {
+        "p10_reads": 4713060.66,
+        "median_reads": 5086776.49,
+        "p90_reads": 5386135.92,
+        "std_reads": 373005.15
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": "breadth_pct",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 15,
+        "stage_1_3_mapper": "mapper_1",
+        "stage_1_3_bucket_load_before": 18725373,
+        "stage_1_3_bucket_load_after": 23510063,
+        "stage_1_3_margin_vs_next_bucket": 16844,
+        "stage_1_4_node": "hadoop-slave2",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6760.73,
+        "stage_1_5_note": "Standard Light-tier contig (4.09x depth, 82.1% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr14 predicted at 4,784,690 reads (Light tier, rank #15). Primary upward driver is Log Chromosome Length (log_len=8.031: TreeSHAP +0.0534 log1p, 1.05x multiplier, -1,259,974 reads). Assigned by Stage 1.3 LPT to mapper_1 and scheduled onto hadoop-slave2."
+    },
+    {
+      "chrom": "16",
+      "length_bp": 90354753,
+      "mapped_reads": 4748290,
+      "pred_cost_reads": 4680031,
+      "model_fit_reads": 4713426.50349345,
+      "group": "Light",
+      "features": {
+        "log_len": 7.956,
+        "mean_depth": 4.4585,
+        "breadth_pct": 87.34,
+        "mapped_ratio": 0.9945
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.365925909089778,
+      "shap_log": {
+        "log_len": -0.002655518110689419,
+        "mean_depth": 0.022356969906148563,
+        "breadth_pct": -0.011912262769789841,
+        "mapped_ratio": 0.009318178830206402
+      },
+      "multiplicative_factors": {
+        "log_len": 0.9973480046585795,
+        "mean_depth": 1.0226087598769842,
+        "breadth_pct": 0.9881584073403772,
+        "mapped_ratio": 1.0093617282204623
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -1543711.8851204223,
+        "mean_depth": 36619.073144098045,
+        "breadth_pct": -114055.21405752788,
+        "mapped_ratio": 32760.751218611294
+      },
+      "uncertainty": {
+        "p10_reads": 4269775.64,
+        "median_reads": 4704301.26,
+        "p90_reads": 5120511.17,
+        "std_reads": 379671.77
+      },
+      "top_positive_driver": "mean_depth",
+      "top_negative_driver": "breadth_pct",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 16,
+        "stage_1_3_mapper": "mapper_3",
+        "stage_1_3_bucket_load_before": 18742217,
+        "stage_1_3_bucket_load_after": 23422248,
+        "stage_1_3_margin_vs_next_bucket": 47948,
+        "stage_1_4_node": "hadoop-slave1",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6737.32,
+        "stage_1_5_note": "Standard Light-tier contig (4.46x depth, 87.3% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr16 predicted at 4,680,031 reads (Light tier, rank #16). Primary upward driver is Mean Read Depth (mean_depth=4.458: TreeSHAP +0.0224 log1p, 1.02x multiplier, +36,619 reads), tempered by Reference Breadth (%) (breadth_pct=87.340: -0.0119 log1p, 0.99x). Assigned by Stage 1.3 LPT to mapper_3 and scheduled onto hadoop-slave1."
+    },
+    {
+      "chrom": "15",
+      "length_bp": 102531392,
+      "mapped_reads": 4824610,
+      "pred_cost_reads": 4637944,
+      "model_fit_reads": 4895995.624595181,
+      "group": "Light",
+      "features": {
+        "log_len": 8.0109,
+        "mean_depth": 3.9921,
+        "breadth_pct": 79.48,
+        "mapped_ratio": 0.9947
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.403928413753144,
+      "shap_log": {
+        "log_len": 0.03733648824597407,
+        "mean_depth": 0.03116682639016051,
+        "breadth_pct": -0.022845586686087903,
+        "mapped_ratio": 0.009452144569196668
+      },
+      "multiplicative_factors": {
+        "log_len": 1.0380422510952416,
+        "mean_depth": 1.0316575972440967,
+        "breadth_pct": 0.9774133977632232,
+        "mapped_ratio": 1.0094969571681125
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -1327594.010790694,
+        "mean_depth": 74697.3468693449,
+        "breadth_pct": -186317.3014304373,
+        "mapped_ratio": 33395.81163827726
+      },
+      "uncertainty": {
+        "p10_reads": 4581441.69,
+        "median_reads": 4985417.68,
+        "p90_reads": 5386135.92,
+        "std_reads": 569124.42
+      },
+      "top_positive_driver": "log_len",
+      "top_negative_driver": "breadth_pct",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 17,
+        "stage_1_3_mapper": "mapper_4",
+        "stage_1_3_bucket_load_before": 18790165,
+        "stage_1_3_bucket_load_after": 23428109,
+        "stage_1_3_margin_vs_next_bucket": 229820,
+        "stage_1_4_node": "hadoop-slave2",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6760.73,
+        "stage_1_5_note": "Standard Light-tier contig (3.99x depth, 79.5% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr15 predicted at 4,637,944 reads (Light tier, rank #17). Primary upward driver is Log Chromosome Length (log_len=8.011: TreeSHAP +0.0373 log1p, 1.04x multiplier, -1,327,594 reads), tempered by Reference Breadth (%) (breadth_pct=79.480: -0.0228 log1p, 0.98x). Assigned by Stage 1.3 LPT to mapper_4 and scheduled onto hadoop-slave2."
+    },
+    {
+      "chrom": "17",
+      "length_bp": 81195210,
+      "mapped_reads": 4512840,
+      "pred_cost_reads": 4248940,
+      "model_fit_reads": 4364998.310145169,
+      "group": "Light",
+      "features": {
+        "log_len": 7.9095,
+        "mean_depth": 4.7154,
+        "breadth_pct": 95.42,
+        "mapped_ratio": 0.9945
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.289128589213483,
+      "shap_log": {
+        "log_len": -0.057757665899056114,
+        "mean_depth": 0.00374535330407577,
+        "breadth_pct": -0.015258932657991322,
+        "mapped_ratio": 0.009581293232550726
+      },
+      "multiplicative_factors": {
+        "log_len": 0.9438786537089615,
+        "mean_depth": 1.003752375904398,
+        "breadth_pct": 0.9848568949712394,
+        "mapped_ratio": 1.0096273407700436
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -1807262.203611526,
+        "mean_depth": -40910.15297402155,
+        "breadth_pct": -122969.17600054083,
+        "mapped_ratio": 34326.06442256621
+      },
+      "uncertainty": {
+        "p10_reads": 3998161.03,
+        "median_reads": 4503712.98,
+        "p90_reads": 4789901.09,
+        "std_reads": 646611.76
+      },
+      "top_positive_driver": "mapped_ratio",
+      "top_negative_driver": "log_len",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 18,
+        "stage_1_3_mapper": "mapper_5",
+        "stage_1_3_bucket_load_before": 19019985,
+        "stage_1_3_bucket_load_after": 23268925,
+        "stage_1_3_margin_vs_next_bucket": 4402263,
+        "stage_1_4_node": "hadoop-master",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 7762.28,
+        "stage_1_5_note": "Standard Light-tier contig (4.72x depth, 95.4% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr17 predicted at 4,248,940 reads (Light tier, rank #18). Primary downward driver is Log Chromosome Length (log_len=7.910: TreeSHAP -0.0578 log1p, 0.94x multiplier, -1,807,262 reads), partially offset by Mapped Read Ratio (mapped_ratio=0.995: +0.0096 log1p, 1.01x). Assigned by Stage 1.3 LPT to mapper_5 and scheduled onto hadoop-master."
+    },
+    {
+      "chrom": "18",
+      "length_bp": 78077248,
+      "mapped_reads": 4386190,
+      "pred_cost_reads": 4075122,
+      "model_fit_reads": 4212680.2528642565,
+      "group": "Light",
+      "features": {
+        "log_len": 7.8925,
+        "mean_depth": 4.7661,
+        "breadth_pct": 95.68,
+        "mapped_ratio": 0.9951
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 15.253609880103278,
+      "shap_log": {
+        "log_len": -0.08124232311026973,
+        "mean_depth": -0.005456023076357651,
+        "breadth_pct": -0.01615343749594361,
+        "mapped_ratio": 0.007643122551949366
+      },
+      "multiplicative_factors": {
+        "log_len": 0.9219702496746718,
+        "mean_depth": 0.9945588339851097,
+        "breadth_pct": 0.9839763296077004,
+        "mapped_ratio": 1.0076724057706556
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -1893372.4255299894,
+        "mean_depth": -78359.32062841783,
+        "breadth_pct": -127599.4980487074,
+        "mapped_ratio": 10197.718762680694
+      },
+      "uncertainty": {
+        "p10_reads": 3836366.32,
+        "median_reads": 4449064.36,
+        "p90_reads": 4786972.22,
+        "std_reads": 719754.84
+      },
+      "top_positive_driver": "mapped_ratio",
+      "top_negative_driver": "log_len",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 19,
+        "stage_1_3_mapper": "mapper_5",
+        "stage_1_3_bucket_load_before": 23268925,
+        "stage_1_3_bucket_load_after": 27344047,
+        "stage_1_3_margin_vs_next_bucket": 153323,
+        "stage_1_4_node": "hadoop-master",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 7762.28,
+        "stage_1_5_note": "Standard Light-tier contig (4.77x depth, 95.7% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr18 predicted at 4,075,122 reads (Light tier, rank #19). Primary downward driver is Log Chromosome Length (log_len=7.893: TreeSHAP -0.0812 log1p, 0.92x multiplier, -1,893,372 reads), partially offset by Mapped Read Ratio (mapped_ratio=0.995: +0.0076 log1p, 1.01x). Assigned by Stage 1.3 LPT to mapper_5 and scheduled onto hadoop-master."
+    },
+    {
+      "chrom": "MT",
+      "length_bp": 16569,
+      "mapped_reads": 177916,
+      "pred_cost_reads": 3494762,
+      "model_fit_reads": 902965.1921626773,
+      "group": "Light",
+      "features": {
+        "log_len": 4.2193,
+        "mean_depth": 1019.4547,
+        "breadth_pct": 99.98,
+        "mapped_ratio": 0.9985
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 13.713440392232778,
+      "shap_log": {
+        "log_len": -1.6934173806075765,
+        "mean_depth": 0.03143786230433736,
+        "breadth_pct": 0.021491420812671504,
+        "mapped_ratio": 0.005109948489436073
+      },
+      "multiplicative_factors": {
+        "log_len": 0.18389002677839453,
+        "mean_depth": 1.0319372514005312,
+        "breadth_pct": 1.0217240247379749,
+        "mapped_ratio": 1.005123026542789
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -5508665.894005236,
+        "mean_depth": 17098.12117651814,
+        "breadth_pct": 95012.95046345652,
+        "mapped_ratio": -2293.763780751954
+      },
+      "uncertainty": {
+        "p10_reads": 333047.22,
+        "median_reads": 736697.47,
+        "p90_reads": 3444016.17,
+        "std_reads": 1429163.56
+      },
+      "top_positive_driver": "mean_depth",
+      "top_negative_driver": "log_len",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 20,
+        "stage_1_3_mapper": "mapper_3",
+        "stage_1_3_bucket_load_before": 23422248,
+        "stage_1_3_bucket_load_after": 26917010,
+        "stage_1_3_margin_vs_next_bucket": 5861,
+        "stage_1_4_node": "hadoop-slave1",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6737.32,
+        "stage_1_5_note": "Extreme mitochondrial read depth (1019.5x across 16,569 bp); Stage 1.5 contiguous prefix-sum slicing isolates MT onto a dedicated reducer slot to prevent repeated BGZF decompression and cut Reduce CPU time."
+      },
+      "rationale": "MT predicted at 3,494,762 reads (Light tier, rank #20). Primary downward driver is Log Chromosome Length (log_len=4.219: TreeSHAP -1.6934 log1p, 0.18x multiplier, -5,508,666 reads), partially offset by Mean Read Depth (mean_depth=1019.455: +0.0314 log1p, 1.03x). Assigned by Stage 1.3 LPT to mapper_3 and scheduled onto hadoop-slave1."
+    },
+    {
+      "chrom": "Y",
+      "length_bp": 59373566,
+      "mapped_reads": 146835,
+      "pred_cost_reads": 2826898,
+      "model_fit_reads": 921867.3976702869,
+      "group": "Light",
+      "features": {
+        "log_len": 7.7736,
+        "mean_depth": 0.1798,
+        "breadth_pct": 12.38,
+        "mapped_ratio": 0.9278
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 13.734157756635497,
+      "shap_log": {
+        "log_len": -1.2997785774265669,
+        "mean_depth": -0.1926347811979962,
+        "breadth_pct": -0.06964921849921431,
+        "mapped_ratio": -0.05259820747463107
+      },
+      "multiplicative_factors": {
+        "log_len": 0.27259214440630003,
+        "mean_depth": 0.8247831454513422,
+        "breadth_pct": 0.9327209437805657,
+        "mapped_ratio": 0.9487611410446993
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -4083283.4411178995,
+        "mean_depth": -756714.3686412654,
+        "breadth_pct": -322362.6649013319,
+        "mapped_ratio": -217585.90597790657
+      },
+      "uncertainty": {
+        "p10_reads": 359164.41,
+        "median_reads": 701901.53,
+        "p90_reads": 3781365.55,
+        "std_reads": 1471660.33
+      },
+      "top_positive_driver": null,
+      "top_negative_driver": "log_len",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 21,
+        "stage_1_3_mapper": "mapper_4",
+        "stage_1_3_bucket_load_before": 23428109,
+        "stage_1_3_bucket_load_after": 26255007,
+        "stage_1_3_margin_vs_next_bucket": 81954,
+        "stage_1_4_node": "hadoop-slave2",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6760.73,
+        "stage_1_5_note": "Sex chromosome (Light tier, 12.4% reference breadth); co-packed via Stage 1.3 LPT with complementary autosomes and streamed contiguously in Stage 1.5."
+      },
+      "rationale": "chrY predicted at 2,826,898 reads (Light tier, rank #21). Primary downward driver is Log Chromosome Length (log_len=7.774: TreeSHAP -1.2998 log1p, 0.27x multiplier, -4,083,283 reads). Assigned by Stage 1.3 LPT to mapper_4 and scheduled onto hadoop-slave2."
+    },
+    {
+      "chrom": "20",
+      "length_bp": 63025520,
+      "mapped_reads": 3542180,
+      "pred_cost_reads": 1458466,
+      "model_fit_reads": 2535229.6003921437,
+      "group": "Light",
+      "features": {
+        "log_len": 7.7995,
+        "mean_depth": 4.7682,
+        "breadth_pct": 94.75,
+        "mapped_ratio": 0.9948
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 14.745795157494328,
+      "shap_log": {
+        "log_len": -0.5888045350050608,
+        "mean_depth": -0.008004692845672732,
+        "breadth_pct": -0.014190763341673272,
+        "mapped_ratio": 0.007976607452834246
+      },
+      "multiplicative_factors": {
+        "log_len": 0.5549903598617298,
+        "mean_depth": 0.9920272593953056,
+        "breadth_pct": 0.9859094509413282,
+        "mapped_ratio": 1.0080085053419698
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -3589249.028578248,
+        "mean_depth": -71624.22285892538,
+        "breadth_pct": -114653.62458170844,
+        "mapped_ratio": 8942.698102335717
+      },
+      "uncertainty": {
+        "p10_reads": 591624.63,
+        "median_reads": 3720863.79,
+        "p90_reads": 4324236.49,
+        "std_reads": 1389965.59
+      },
+      "top_positive_driver": "mapped_ratio",
+      "top_negative_driver": "log_len",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 22,
+        "stage_1_3_mapper": "mapper_1",
+        "stage_1_3_bucket_load_before": 23510063,
+        "stage_1_3_bucket_load_after": 24968529,
+        "stage_1_3_margin_vs_next_bucket": 26154,
+        "stage_1_4_node": "hadoop-slave2",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6760.73,
+        "stage_1_5_note": "Standard Light-tier contig (4.77x depth, 94.8% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr20 predicted at 1,458,466 reads (Light tier, rank #22). Primary downward driver is Log Chromosome Length (log_len=7.800: TreeSHAP -0.5888 log1p, 0.55x multiplier, -3,589,249 reads), partially offset by Mapped Read Ratio (mapped_ratio=0.995: +0.0080 log1p, 1.01x). Assigned by Stage 1.3 LPT to mapper_1 and scheduled onto hadoop-slave2."
+    },
+    {
+      "chrom": "19",
+      "length_bp": 59128983,
+      "mapped_reads": 3248720,
+      "pred_cost_reads": 1078014,
+      "model_fit_reads": 1260574.0153689096,
+      "group": "Light",
+      "features": {
+        "log_len": 7.7718,
+        "mean_depth": 4.6614,
+        "breadth_pct": 93.86,
+        "mapped_ratio": 0.9933
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 14.047078536230362,
+      "shap_log": {
+        "log_len": -1.3288444606818837,
+        "mean_depth": 0.023685712565077253,
+        "breadth_pct": -0.00452579032709484,
+        "mapped_ratio": 0.007944533440357877
+      },
+      "multiplicative_factors": {
+        "log_len": 0.26478305181646006,
+        "mean_depth": 1.0239684468966495,
+        "breadth_pct": 0.9954844356292862,
+        "mapped_ratio": 1.007976174983078
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -4946942.82639146,
+        "mean_depth": -25642.758196492097,
+        "breadth_pct": -95171.24696644016,
+        "mapped_ratio": 26517.068614611595
+      },
+      "uncertainty": {
+        "p10_reads": 367781.61,
+        "median_reads": 1119042.27,
+        "p90_reads": 3980131.0,
+        "std_reads": 1530145.04
+      },
+      "top_positive_driver": "mean_depth",
+      "top_negative_driver": "log_len",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 23,
+        "stage_1_3_mapper": "mapper_2",
+        "stage_1_3_bucket_load_before": 23536217,
+        "stage_1_3_bucket_load_after": 24614231,
+        "stage_1_3_margin_vs_next_bucket": 1432312,
+        "stage_1_4_node": "hadoop-slave1",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6737.32,
+        "stage_1_5_note": "Standard Light-tier contig (4.66x depth, 93.9% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr19 predicted at 1,078,014 reads (Light tier, rank #23). Primary downward driver is Log Chromosome Length (log_len=7.772: TreeSHAP -1.3288 log1p, 0.26x multiplier, -4,946,943 reads), partially offset by Mean Read Depth (mean_depth=4.661: +0.0237 log1p, 1.02x). Assigned by Stage 1.3 LPT to mapper_2 and scheduled onto hadoop-slave1."
+    },
+    {
+      "chrom": "21",
+      "length_bp": 48129895,
+      "mapped_reads": 2184620,
+      "pred_cost_reads": 749752,
+      "model_fit_reads": 818705.2867324571,
+      "group": "Light",
+      "features": {
+        "log_len": 7.6824,
+        "mean_depth": 3.8509,
+        "breadth_pct": 77.64,
+        "mapped_ratio": 0.9932
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 13.61548067425586,
+      "shap_log": {
+        "log_len": -1.654980051565486,
+        "mean_depth": -0.004260978205292878,
+        "breadth_pct": -0.021747114454400363,
+        "mapped_ratio": -0.052349722752869345
+      },
+      "multiplicative_factors": {
+        "log_len": 0.19109586773084586,
+        "mean_depth": 0.9957480868823892,
+        "breadth_pct": 0.9784876491491845,
+        "mapped_ratio": 0.9489969229857419
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -4940973.680581531,
+        "mean_depth": -149857.78347740558,
+        "breadth_pct": -163784.28214527483,
+        "mapped_ratio": -228492.74537202265
+      },
+      "uncertainty": {
+        "p10_reads": 333047.22,
+        "median_reads": 623442.03,
+        "p90_reads": 3280469.31,
+        "std_reads": 1256958.62
+      },
+      "top_positive_driver": null,
+      "top_negative_driver": "log_len",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 24,
+        "stage_1_3_mapper": "mapper_2",
+        "stage_1_3_bucket_load_before": 24614231,
+        "stage_1_3_bucket_load_after": 25363983,
+        "stage_1_3_margin_vs_next_bucket": 354298,
+        "stage_1_4_node": "hadoop-slave1",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6737.32,
+        "stage_1_5_note": "Standard Light-tier contig (3.85x depth, 77.6% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr21 predicted at 749,752 reads (Light tier, rank #24). Primary downward driver is Log Chromosome Length (log_len=7.682: TreeSHAP -1.6550 log1p, 0.19x multiplier, -4,940,974 reads). Assigned by Stage 1.3 LPT to mapper_2 and scheduled onto hadoop-slave1."
+    },
+    {
+      "chrom": "22",
+      "length_bp": 51304566,
+      "mapped_reads": 2148910,
+      "pred_cost_reads": 639808,
+      "model_fit_reads": 699386.9801064827,
+      "group": "Light",
+      "features": {
+        "log_len": 7.7102,
+        "mean_depth": 3.5536,
+        "breadth_pct": 68.42,
+        "mapped_ratio": 0.9932
+      },
+      "base_value_log": 15.3488185412339,
+      "pred_log": 13.457960917456417,
+      "shap_log": {
+        "log_len": -1.5767605056672105,
+        "mean_depth": -0.19373807187383663,
+        "breadth_pct": -0.06795022160158702,
+        "mapped_ratio": -0.05240882463485543
+      },
+      "multiplicative_factors": {
+        "log_len": 0.20664343532088505,
+        "mean_depth": 0.823873671696587,
+        "breadth_pct": 0.9343069807248048,
+        "mapped_ratio": 0.9489408371390003
+      },
+      "base_value_reads": 6301813.7783086905,
+      "shap_reads": {
+        "log_len": -4340966.361002361,
+        "mean_depth": -735183.7429056049,
+        "breadth_pct": -314513.58547634276,
+        "mapped_ratio": -211763.10881789896
+      },
+      "uncertainty": {
+        "p10_reads": 356552.69,
+        "median_reads": 620883.82,
+        "p90_reads": 1572666.37,
+        "std_reads": 869015.65
+      },
+      "top_positive_driver": null,
+      "top_negative_driver": "log_len",
+      "decision_trace": {
+        "stage_1_2_tier": "Light",
+        "stage_1_2_rank": 25,
+        "stage_1_3_mapper": "mapper_1",
+        "stage_1_3_bucket_load_before": 24968529,
+        "stage_1_3_bucket_load_after": 25608337,
+        "stage_1_3_margin_vs_next_bucket": 190338,
+        "stage_1_4_node": "hadoop-slave2",
+        "stage_1_4_speed_score": 7.83,
+        "stage_1_4_est_time": 6760.73,
+        "stage_1_5_note": "Standard Light-tier contig (3.55x depth, 68.4% breadth); packed by Stage 1.3 LPT to balance bucket slack and processed contiguously in Stage 1.5."
+      },
+      "rationale": "chr22 predicted at 639,808 reads (Light tier, rank #25). Primary downward driver is Log Chromosome Length (log_len=7.710: TreeSHAP -1.5768 log1p, 0.21x multiplier, -4,340,966 reads). Assigned by Stage 1.3 LPT to mapper_1 and scheduled onto hadoop-slave2."
+    }
+  ],
+  "phase3_explanations": [
+    {
+      "contig_id": "CC-01",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100101,
+      "end": 2100117,
+      "length_bp": 17,
+      "class_label": "CONSERVED_MATCH",
+      "priority_rank": 5,
+      "triggered_rule": "mean_match_pct >= 85.0%",
+      "metrics": {
+        "mean_cov": 31.8,
+        "mean_match_pct": 96.9,
+        "mean_mismatch_pct": 3.1,
+        "mean_indel_pct": 0.0,
+        "mean_gc_pct": 48.4,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 0.0,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -15.0,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 3.1,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -16.9,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 48.4,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": -11.6,
+          "triggered": false
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 96.9,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": 11.9,
+          "triggered": true
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "HIGH_GC_CONSERVED",
+        "metric": "mean_gc_pct",
+        "delta": 11.6,
+        "summary": "Raising mean_gc_pct by +11.60 pp (to >= 60.0%) flips class to HIGH_GC_CONSERVED."
+      },
+      "rationale": "CC-01 (chr1:2,100,101-2,100,117, 17 bp) classified as CONSERVED_MATCH (priority #5) via rule [mean_match_pct >= 85.0%]. Raising mean_gc_pct by +11.60 pp (to >= 60.0%) flips class to HIGH_GC_CONSERVED.",
+      "consensus_seq": "ATGCTAGCTAGCATCGA"
+    },
+    {
+      "contig_id": "CC-02",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100118,
+      "end": 2100138,
+      "length_bp": 21,
+      "class_label": "HIGH_GC_CONSERVED",
+      "priority_rank": 4,
+      "triggered_rule": "mean_match_pct >= 85.0% AND mean_gc_pct >= 60.0%",
+      "metrics": {
+        "mean_cov": 36.0,
+        "mean_match_pct": 96.0,
+        "mean_mismatch_pct": 4.0,
+        "mean_indel_pct": 0.0,
+        "mean_gc_pct": 92.5,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 0.0,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -15.0,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 4.0,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -16.0,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 92.5,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": 32.5,
+          "triggered": true
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 96.0,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": 11.0,
+          "triggered": true
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "MIXED_FEATURE",
+        "metric": "mean_match_pct",
+        "delta": -11.0,
+        "summary": "Lowering mean_match_pct by 11.00 pp (below 85.0%) flips class to MIXED_FEATURE."
+      },
+      "rationale": "CC-02 (chr1:2,100,118-2,100,138, 21 bp) classified as HIGH_GC_CONSERVED (priority #4) via rule [mean_match_pct >= 85.0% AND mean_gc_pct >= 60.0%]. Lowering mean_match_pct by 11.00 pp (below 85.0%) flips class to MIXED_FEATURE.",
+      "consensus_seq": "TCGGCGGCGCGCCGCGGCGCG"
+    },
+    {
+      "contig_id": "CC-03",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100139,
+      "end": 2100145,
+      "length_bp": 7,
+      "class_label": "MIXED_FEATURE",
+      "priority_rank": 6,
+      "triggered_rule": "fallback (mean_match_pct < 85.0% and no higher-priority trigger)",
+      "metrics": {
+        "mean_cov": 29.6,
+        "mean_match_pct": 80.7,
+        "mean_mismatch_pct": 15.9,
+        "mean_indel_pct": 3.4,
+        "mean_gc_pct": 57.1,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 3.4,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -11.6,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 15.9,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -4.1,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 57.1,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": -2.9,
+          "triggered": false
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 80.7,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": -4.3,
+          "triggered": false
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "VARIANT_MISMATCH_RICH",
+        "metric": "mean_mismatch_pct",
+        "delta": 4.1,
+        "summary": "Raising mean_mismatch_pct by +4.10 pp (to >= 20.0%) flips class to VARIANT_MISMATCH_RICH."
+      },
+      "rationale": "CC-03 (chr1:2,100,139-2,100,145, 7 bp) classified as MIXED_FEATURE (priority #6) via rule [fallback (mean_match_pct < 85.0% and no higher-priority trigger)]. Raising mean_mismatch_pct by +4.10 pp (to >= 20.0%) flips class to VARIANT_MISMATCH_RICH.",
+      "consensus_seq": "ACTGCTA"
+    },
+    {
+      "contig_id": "CC-04",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100146,
+      "end": 2100166,
+      "length_bp": 21,
+      "class_label": "VARIANT_MISMATCH_RICH",
+      "priority_rank": 2,
+      "triggered_rule": "mean_mismatch_pct >= 20.0%",
+      "metrics": {
+        "mean_cov": 28.6,
+        "mean_match_pct": 67.6,
+        "mean_mismatch_pct": 29.0,
+        "mean_indel_pct": 3.5,
+        "mean_gc_pct": 44.9,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 3.5,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -11.5,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 29.0,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": 9.0,
+          "triggered": true
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 44.9,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": -15.1,
+          "triggered": false
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 67.6,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": -17.4,
+          "triggered": false
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "MIXED_FEATURE",
+        "metric": "mean_mismatch_pct",
+        "delta": -9.0,
+        "summary": "Lowering mean_mismatch_pct by 9.00 pp (below 20.0%) flips class to MIXED_FEATURE."
+      },
+      "rationale": "CC-04 (chr1:2,100,146-2,100,166, 21 bp) classified as VARIANT_MISMATCH_RICH (priority #2) via rule [mean_mismatch_pct >= 20.0%]. Lowering mean_mismatch_pct by 9.00 pp (below 20.0%) flips class to MIXED_FEATURE.",
+      "consensus_seq": "GTCAGTAGTCAGTCCAGTCAT"
+    },
+    {
+      "contig_id": "CC-05",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100167,
+      "end": 2100168,
+      "length_bp": 2,
+      "class_label": "MIXED_FEATURE",
+      "priority_rank": 6,
+      "triggered_rule": "fallback (mean_match_pct < 85.0% and no higher-priority trigger)",
+      "metrics": {
+        "mean_cov": 25.5,
+        "mean_match_pct": 84.3,
+        "mean_mismatch_pct": 3.9,
+        "mean_indel_pct": 11.8,
+        "mean_gc_pct": 7.2,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 11.8,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -3.2,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 3.9,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -16.1,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 7.2,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": -52.8,
+          "triggered": false
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 84.3,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": -0.7,
+          "triggered": false
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "CONSERVED_MATCH",
+        "metric": "mean_match_pct",
+        "delta": 0.7,
+        "summary": "Raising mean_match_pct by +0.70 pp (to >= 85.0%) flips class to CONSERVED_MATCH."
+      },
+      "rationale": "CC-05 (chr1:2,100,167-2,100,168, 2 bp) classified as MIXED_FEATURE (priority #6) via rule [fallback (mean_match_pct < 85.0% and no higher-priority trigger)]. Raising mean_match_pct by +0.70 pp (to >= 85.0%) flips class to CONSERVED_MATCH.",
+      "consensus_seq": "TT"
+    },
+    {
+      "contig_id": "CC-06",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100169,
+      "end": 2100169,
+      "length_bp": 1,
+      "class_label": "CONSERVED_MATCH",
+      "priority_rank": 5,
+      "triggered_rule": "mean_match_pct >= 85.0%",
+      "metrics": {
+        "mean_cov": 27.0,
+        "mean_match_pct": 85.2,
+        "mean_mismatch_pct": 3.7,
+        "mean_indel_pct": 11.1,
+        "mean_gc_pct": 0.0,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 11.1,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -3.9,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 3.7,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -16.3,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 0.0,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": -60.0,
+          "triggered": false
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 85.2,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": 0.2,
+          "triggered": true
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "MIXED_FEATURE",
+        "metric": "mean_match_pct",
+        "delta": -0.2,
+        "summary": "Lowering mean_match_pct by 0.20 pp (below 85.0%) flips class to MIXED_FEATURE."
+      },
+      "rationale": "CC-06 (chr1:2,100,169-2,100,169, 1 bp) classified as CONSERVED_MATCH (priority #5) via rule [mean_match_pct >= 85.0%]. Lowering mean_match_pct by 0.20 pp (below 85.0%) flips class to MIXED_FEATURE.",
+      "consensus_seq": "T"
+    },
+    {
+      "contig_id": "CC-07",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100170,
+      "end": 2100171,
+      "length_bp": 2,
+      "class_label": "MIXED_FEATURE",
+      "priority_rank": 6,
+      "triggered_rule": "fallback (mean_match_pct < 85.0% and no higher-priority trigger)",
+      "metrics": {
+        "mean_cov": 26.0,
+        "mean_match_pct": 82.7,
+        "mean_mismatch_pct": 3.8,
+        "mean_indel_pct": 13.5,
+        "mean_gc_pct": 0.0,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 13.5,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -1.5,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 3.8,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -16.2,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 0.0,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": -60.0,
+          "triggered": false
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 82.7,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": -2.3,
+          "triggered": false
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "INDEL_ENRICHED",
+        "metric": "mean_indel_pct",
+        "delta": 1.5,
+        "summary": "Raising mean_indel_pct by +1.50 pp (to >= 15.0%) flips class to INDEL_ENRICHED."
+      },
+      "rationale": "CC-07 (chr1:2,100,170-2,100,171, 2 bp) classified as MIXED_FEATURE (priority #6) via rule [fallback (mean_match_pct < 85.0% and no higher-priority trigger)]. Raising mean_indel_pct by +1.50 pp (to >= 15.0%) flips class to INDEL_ENRICHED.",
+      "consensus_seq": "TT"
+    },
+    {
+      "contig_id": "CC-08",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100172,
+      "end": 2100182,
+      "length_bp": 11,
+      "class_label": "INDEL_ENRICHED",
+      "priority_rank": 1,
+      "triggered_rule": "mean_indel_pct >= 15.0%",
+      "metrics": {
+        "mean_cov": 25.9,
+        "mean_match_pct": 76.1,
+        "mean_mismatch_pct": 3.9,
+        "mean_indel_pct": 20.0,
+        "mean_gc_pct": 0.0,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 20.0,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": 5.0,
+          "triggered": true
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 3.9,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -16.1,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 0.0,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": -60.0,
+          "triggered": false
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 76.1,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": -8.9,
+          "triggered": false
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "MIXED_FEATURE",
+        "metric": "mean_indel_pct",
+        "delta": -5.0,
+        "summary": "Lowering mean_indel_pct by 5.00 pp (below 15.0%) flips class to MIXED_FEATURE."
+      },
+      "rationale": "CC-08 (chr1:2,100,172-2,100,182, 11 bp) classified as INDEL_ENRICHED (priority #1) via rule [mean_indel_pct >= 15.0%]. Lowering mean_indel_pct by 5.00 pp (below 15.0%) flips class to MIXED_FEATURE.",
+      "consensus_seq": "TTTAAAAAAAA"
+    },
+    {
+      "contig_id": "CC-09",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100183,
+      "end": 2100198,
+      "length_bp": 16,
+      "class_label": "LOW_QUALITY_COMPLEX",
+      "priority_rank": 3,
+      "triggered_rule": "dominant_qual_bin <= 1",
+      "metrics": {
+        "mean_cov": 16.5,
+        "mean_match_pct": 87.9,
+        "mean_mismatch_pct": 6.1,
+        "mean_indel_pct": 6.1,
+        "mean_gc_pct": 37.5,
+        "dominant_qual_bin": 1
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 6.1,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -8.9,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 6.1,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -13.9,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 1,
+          "threshold": 1,
+          "op": "<=",
+          "margin": 0.0,
+          "triggered": true
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 37.5,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": -22.5,
+          "triggered": false
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 87.9,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": 2.9,
+          "triggered": true
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "CONSERVED_MATCH",
+        "metric": "dominant_qual_bin",
+        "delta": 1.0,
+        "summary": "Raising dominant_qual_bin by +1 bin(s) (to >= 2) flips class to CONSERVED_MATCH."
+      },
+      "rationale": "CC-09 (chr1:2,100,183-2,100,198, 16 bp) classified as LOW_QUALITY_COMPLEX (priority #3) via rule [dominant_qual_bin <= 1]. Raising dominant_qual_bin by +1 bin(s) (to >= 2) flips class to CONSERVED_MATCH.",
+      "consensus_seq": "ATATCGATATCGATCG"
+    },
+    {
+      "contig_id": "CC-10",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100199,
+      "end": 2100199,
+      "length_bp": 1,
+      "class_label": "CONSERVED_MATCH",
+      "priority_rank": 5,
+      "triggered_rule": "mean_match_pct >= 85.0%",
+      "metrics": {
+        "mean_cov": 33.0,
+        "mean_match_pct": 97.0,
+        "mean_mismatch_pct": 3.0,
+        "mean_indel_pct": 0.0,
+        "mean_gc_pct": 57.1,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 0.0,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -15.0,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 3.0,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -17.0,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 57.1,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": -2.9,
+          "triggered": false
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 97.0,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": 12.0,
+          "triggered": true
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "HIGH_GC_CONSERVED",
+        "metric": "mean_gc_pct",
+        "delta": 2.9,
+        "summary": "Raising mean_gc_pct by +2.90 pp (to >= 60.0%) flips class to HIGH_GC_CONSERVED."
+      },
+      "rationale": "CC-10 (chr1:2,100,199-2,100,199, 1 bp) classified as CONSERVED_MATCH (priority #5) via rule [mean_match_pct >= 85.0%]. Raising mean_gc_pct by +2.90 pp (to >= 60.0%) flips class to HIGH_GC_CONSERVED.",
+      "consensus_seq": "G"
+    },
+    {
+      "contig_id": "CC-11",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100200,
+      "end": 2100201,
+      "length_bp": 2,
+      "class_label": "HIGH_GC_CONSERVED",
+      "priority_rank": 4,
+      "triggered_rule": "mean_match_pct >= 85.0% AND mean_gc_pct >= 60.0%",
+      "metrics": {
+        "mean_cov": 32.5,
+        "mean_match_pct": 96.9,
+        "mean_mismatch_pct": 3.1,
+        "mean_indel_pct": 0.0,
+        "mean_gc_pct": 71.4,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 0.0,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -15.0,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 3.1,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -16.9,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 71.4,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": 11.4,
+          "triggered": true
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 96.9,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": 11.9,
+          "triggered": true
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "CONSERVED_MATCH",
+        "metric": "mean_gc_pct",
+        "delta": -11.4,
+        "summary": "Lowering mean_gc_pct by 11.40 pp (below 60.0%) flips class to CONSERVED_MATCH."
+      },
+      "rationale": "CC-11 (chr1:2,100,200-2,100,201, 2 bp) classified as HIGH_GC_CONSERVED (priority #4) via rule [mean_match_pct >= 85.0% AND mean_gc_pct >= 60.0%]. Lowering mean_gc_pct by 11.40 pp (below 60.0%) flips class to CONSERVED_MATCH.",
+      "consensus_seq": "CT"
+    },
+    {
+      "contig_id": "CC-12",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100202,
+      "end": 2100209,
+      "length_bp": 8,
+      "class_label": "CONSERVED_MATCH",
+      "priority_rank": 5,
+      "triggered_rule": "mean_match_pct >= 85.0%",
+      "metrics": {
+        "mean_cov": 32.5,
+        "mean_match_pct": 96.9,
+        "mean_mismatch_pct": 3.1,
+        "mean_indel_pct": 0.0,
+        "mean_gc_pct": 50.0,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 0.0,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -15.0,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 3.1,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -16.9,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 50.0,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": -10.0,
+          "triggered": false
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 96.9,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": 11.9,
+          "triggered": true
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "HIGH_GC_CONSERVED",
+        "metric": "mean_gc_pct",
+        "delta": 10.0,
+        "summary": "Raising mean_gc_pct by +10.00 pp (to >= 60.0%) flips class to HIGH_GC_CONSERVED."
+      },
+      "rationale": "CC-12 (chr1:2,100,202-2,100,209, 8 bp) classified as CONSERVED_MATCH (priority #5) via rule [mean_match_pct >= 85.0%]. Raising mean_gc_pct by +10.00 pp (to >= 60.0%) flips class to HIGH_GC_CONSERVED.",
+      "consensus_seq": "AGCATGCA"
+    },
+    {
+      "contig_id": "CC-13",
+      "sample_id": "NA12878",
+      "chrom": "chr1",
+      "start": 2100210,
+      "end": 2100220,
+      "length_bp": 11,
+      "class_label": "HIGH_GC_CONSERVED",
+      "priority_rank": 4,
+      "triggered_rule": "mean_match_pct >= 85.0% AND mean_gc_pct >= 60.0%",
+      "metrics": {
+        "mean_cov": 36.3,
+        "mean_match_pct": 97.2,
+        "mean_mismatch_pct": 2.8,
+        "mean_indel_pct": 0.0,
+        "mean_gc_pct": 90.9,
+        "dominant_qual_bin": 3
+      },
+      "rule_margins": [
+        {
+          "rule": "INDEL_ENRICHED",
+          "metric": "mean_indel_pct",
+          "value": 0.0,
+          "threshold": 15.0,
+          "op": ">=",
+          "margin": -15.0,
+          "triggered": false
+        },
+        {
+          "rule": "VARIANT_MISMATCH_RICH",
+          "metric": "mean_mismatch_pct",
+          "value": 2.8,
+          "threshold": 20.0,
+          "op": ">=",
+          "margin": -17.2,
+          "triggered": false
+        },
+        {
+          "rule": "LOW_QUALITY_COMPLEX",
+          "metric": "dominant_qual_bin",
+          "value": 3,
+          "threshold": 1,
+          "op": "<=",
+          "margin": -2.0,
+          "triggered": false
+        },
+        {
+          "rule": "HIGH_GC_CONSERVED",
+          "metric": "mean_gc_pct",
+          "value": 90.9,
+          "threshold": 60.0,
+          "op": ">=",
+          "margin": 30.9,
+          "triggered": true
+        },
+        {
+          "rule": "CONSERVED_MATCH",
+          "metric": "mean_match_pct",
+          "value": 97.2,
+          "threshold": 85.0,
+          "op": ">=",
+          "margin": 12.2,
+          "triggered": true
+        }
+      ],
+      "nearest_flip": {
+        "target_class": "MIXED_FEATURE",
+        "metric": "mean_match_pct",
+        "delta": -12.2,
+        "summary": "Lowering mean_match_pct by 12.20 pp (below 85.0%) flips class to MIXED_FEATURE."
+      },
+      "rationale": "CC-13 (chr1:2,100,210-2,100,220, 11 bp) classified as HIGH_GC_CONSERVED (priority #4) via rule [mean_match_pct >= 85.0% AND mean_gc_pct >= 60.0%]. Lowering mean_match_pct by 12.20 pp (below 85.0%) flips class to MIXED_FEATURE.",
+      "consensus_seq": "TCGGCCGCGCG"
+    }
+  ]
+}

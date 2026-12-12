@@ -10,6 +10,13 @@ let importedSeqClust = null;
 let importedContigClust = null;
 let selectedContigId = null;
 let currentContigs = [];
+let VERIFIED_XAI_DATA = null;
+let XAI_DATA = null;
+let isImportedXai = false;
+let xaiGlobalMetric = "shap_log";
+let xaiSpaceMode = "log";
+let selectedXaiChrom = null;
+let selectedXaiP3Id = null;
 
 const prefersReducedMotion = () =>
   window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -71,6 +78,17 @@ const PAGE_META = {
       { id: "sec-p3-kpis", label: "KPIs" },
       { id: "sec-p3-track", label: "Contig Track" },
       { id: "sec-p3-table", label: "Segmented Table" }
+    ]
+  },
+  xai: {
+    title: "Explainable AI (XAI) · Workload & Rule Attribution",
+    subtitle: "Exact TreeSHAP attributions, LPT/HLPT pipeline decision traces (Stages 1.2–1.4), and Phase 3 rule-margin counterfactuals",
+    jumps: [
+      { id: "sec-xai-kpis", label: "KPIs" },
+      { id: "sec-xai-global", label: "Global SHAP" },
+      { id: "sec-xai-waterfall", label: "Local Waterfall" },
+      { id: "sec-xai-trace", label: "Decision Trace" },
+      { id: "sec-xai-phase3", label: "Phase 3 Rules" }
     ]
   },
   architecture: {
@@ -166,16 +184,38 @@ async function init() {
   renderTopbarForTab(initialTab);
   setupControls();
   initLiveLab();
+  initXaiControls();
   if (initialTab !== "cluster") activateTab(initialTab, false);
-  try {
-    const res = await fetch("data/phase1_verified.json");
+
+  const fetchJson = async (url) => {
+    const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    DATA = await res.json();
+    return res.json();
+  };
+
+  const [p1Res, xaiRes] = await Promise.allSettled([
+    fetchJson("data/phase1_verified.json"),
+    fetchJson("data/xai_verified.json")
+  ]);
+
+  if (p1Res.status === "fulfilled") {
+    DATA = p1Res.value;
     renderAll(true);
     startReplay("adaptive");
-  } catch (err) {
-    setStatus(`Load error: ${err.message}`, true);
-    showToast(`Failed to load verified telemetry: ${err.message}`, true);
+  } else {
+    const msg = p1Res.reason && p1Res.reason.message ? p1Res.reason.message : "Failed to fetch";
+    setStatus(`Load error: ${msg}`, true);
+    showToast(`Failed to load verified telemetry: ${msg}`, true);
+  }
+
+  if (xaiRes.status === "fulfilled" && xaiRes.value && typeof xaiRes.value === "object") {
+    VERIFIED_XAI_DATA = xaiRes.value;
+    XAI_DATA = xaiRes.value;
+    isImportedXai = false;
+    syncXaiDefaultSelections();
+    renderXaiAll();
+  } else {
+    renderXaiEmptyState("Verified XAI audit (data/xai_verified.json) is not loaded yet. Import xai_report.json or xai_shap_values.tsv using 'Import XAI File', or serve this repository over HTTP.");
   }
 }
 
@@ -1013,6 +1053,9 @@ function activateTab(tabName, updateHash = true) {
   if (targetTab === "sandbox") {
     animateBarsIn(document.getElementById("lab-bars-wrap"));
   }
+  if (targetTab === "xai") {
+    animateBarsIn(document.getElementById("xai-global-bars"));
+  }
 }
 
 function setupCanvasTooltips() {
@@ -1189,6 +1232,7 @@ function setupControls() {
   bindImportInput("cluster-file-input", null);
   bindImportInput("p2-file-input", "phase2");
   bindImportInput("p3-file-input", "phase3");
+  bindImportInput("xai-file-input", "xai");
 }
 
 function parseWindowAnalyticsTsv(txt) {
@@ -1196,8 +1240,12 @@ function parseWindowAnalyticsTsv(txt) {
   if (!lines.length) return [];
   const firstCols = lines[0].split("\t").map((c) => c.trim().toLowerCase());
 
-  // Reject Phase 2 / Phase 3 tables so they route to their dedicated parsers
-  if (firstCols.includes("pattern_id") || firstCols.includes("contig_id")) return [];
+  // Reject Phase 2 / Phase 3 / XAI tables so they route to their dedicated parsers
+  if (
+    firstCols.includes("pattern_id")
+    || firstCols.includes("contig_id")
+    || firstCols.some((c) => c.startsWith("shap_") || c.startsWith("phi_"))
+  ) return [];
 
   let chromIdx = 0;
   let startIdx = 1;
@@ -1296,6 +1344,10 @@ function handleImportedClusterText(txt, fileName, preferredPhase = null) {
         setStatus(`Loaded ${fileName}`);
         showToast(`Loaded live cluster telemetry from ${fileName}`);
         activateTab("cluster");
+      } else if ((preferredPhase === "xai" || preferredPhase === null) && tryImportXaiJson(obj, fileName)) {
+        setStatus(`Loaded ${fileName}`);
+        showToast(`Imported Explainable AI (XAI) audit from ${fileName}`);
+        activateTab("xai");
       } else if (preferredPhase !== "phase3" && tryImportPhase2Json(obj, fileName)) {
         setStatus(`Loaded ${fileName}`);
         showToast(`Imported Phase 2 SeqClust output from ${fileName}`);
@@ -1304,6 +1356,10 @@ function handleImportedClusterText(txt, fileName, preferredPhase = null) {
         setStatus(`Loaded ${fileName}`);
         showToast(`Imported Phase 3 ContigClust output from ${fileName}`);
         activateTab("phase3");
+      } else if (tryImportXaiJson(obj, fileName)) {
+        setStatus(`Loaded ${fileName}`);
+        showToast(`Imported Explainable AI (XAI) audit from ${fileName}`);
+        activateTab("xai");
       } else if (tryImportPhase2Json(obj, fileName)) {
         setStatus(`Loaded ${fileName}`);
         showToast(`Imported Phase 2 SeqClust output from ${fileName}`);
@@ -1323,7 +1379,13 @@ function handleImportedClusterText(txt, fileName, preferredPhase = null) {
     return;
   }
 
-  // TSV routing: Phase 2 TSV -> Phase 3 TSV -> Phase 1 10-kb Window TSV -> Sandbox 4-col TSV
+  // TSV routing: XAI TSV -> Phase 2 TSV -> Phase 3 TSV -> Phase 1 10-kb Window TSV -> Sandbox 4-col TSV
+  if (tryImportXaiTsv(txt, fileName)) {
+    setStatus(`Loaded ${fileName}`);
+    showToast(`Imported Explainable AI SHAP values from ${fileName}`);
+    activateTab("xai");
+    return;
+  }
   if (tryImportPhase2Tsv(txt, fileName)) {
     setStatus(`Loaded ${fileName}`);
     showToast(`Imported Phase 2 SeqClust patterns from ${fileName}`);
@@ -1354,7 +1416,7 @@ function handleImportedClusterText(txt, fileName, preferredPhase = null) {
     return;
   }
   setStatus("Empty or unrecognized TSV", true);
-  showToast(`No valid Phase 1–3 genomic rows found in ${fileName}`, true);
+  showToast(`No valid Phase 1–3 or XAI genomic rows found in ${fileName}`, true);
 }
 
 /* ============================================================================
@@ -2915,6 +2977,1211 @@ function initLiveLab() {
     showToast("Reset Phase 3 ContigClust explorer to interactive 120-bp locus");
   });
   renderContigClust();
+}
+
+/* ============================================================================
+ * EXPLAINABLE AI (XAI) WORKBENCH: SHAP, DECISION TRACE & PHASE 3 RULES
+ * ============================================================================ */
+
+const XAI_FEATURE_LABELS = {
+  log_len: "Log Chromosome Length",
+  mean_depth: "Mean Read Depth",
+  breadth_pct: "Coverage Breadth (%)",
+  mapped_ratio: "Mapped Read Ratio"
+};
+
+const XAI_SHORT_LABELS = {
+  log_len: "Log Length",
+  mean_depth: "Mean Depth",
+  breadth_pct: "Breadth %",
+  mapped_ratio: "Mapped Ratio"
+};
+
+function getXaiFeatureLabel(featKey, shortForm = false) {
+  const key = String(featKey || "").trim();
+  if (!key) return "—";
+  if (shortForm && XAI_SHORT_LABELS[key]) return XAI_SHORT_LABELS[key];
+  if (XAI_DATA && Array.isArray(XAI_DATA.global_importance)) {
+    const match = XAI_DATA.global_importance.find((g) => g && g.feature === key);
+    if (match && match.label && !shortForm) return String(match.label);
+  }
+  if (XAI_FEATURE_LABELS[key]) return XAI_FEATURE_LABELS[key];
+  return key.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
+function fmtCompactReads(val) {
+  const n = toFiniteNumber(val, 0);
+  const abs = Math.abs(n);
+  if (abs >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+  if (abs >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+  return `${Math.round(n)}`;
+}
+
+function fmtSignedReads(val) {
+  const n = toFiniteNumber(val, 0);
+  if (Math.abs(n) < 0.5) return "0";
+  return `${n >= 0 ? "+" : "−"}${fmtCompactReads(Math.abs(n))}`;
+}
+
+function fmtSignedNum(val, digits = 3) {
+  const n = toFiniteNumber(val, 0);
+  if (Math.abs(n) < Math.pow(10, -(digits + 1))) return `0.${"0".repeat(digits)}`;
+  return `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(digits)}`;
+}
+
+function fmtMultFactor(val) {
+  const f = toFiniteNumber(val, 1);
+  if (f >= 100) return `×${f.toFixed(0)}`;
+  if (f >= 10) return `×${f.toFixed(1)}`;
+  return `×${f.toFixed(2)}`;
+}
+
+function fmtCompactBp(val) {
+  const n = toFiniteNumber(val, 0);
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)} Mb`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)} kb`;
+  return `${fmtNum(Math.round(n))} bp`;
+}
+
+function fmtSciErr(val) {
+  const v = Math.abs(toFiniteNumber(val, 0));
+  if (v === 0) return "0.0e+0";
+  if (v < 1e-3) return v.toExponential(1);
+  return v.toFixed(4);
+}
+
+function normalizeChromKey(chrom) {
+  return String(chrom || "").trim().replace(/^chr/i, "").toUpperCase();
+}
+
+function formatXaiFeatureValue(featKey, entry) {
+  const feats = (entry && entry.features) || {};
+  const raw = feats[featKey];
+  if (raw == null || !Number.isFinite(Number(raw))) return "—";
+  const v = Number(raw);
+  if (featKey === "log_len") {
+    const bp = entry && Number.isFinite(Number(entry.length_bp)) && Number(entry.length_bp) > 0
+      ? ` (${fmtCompactBp(entry.length_bp)})`
+      : "";
+    const logLabel = v < 11 ? "log₁₀(bp)" : "ln(bp)";
+    return `${logLabel} = ${v.toFixed(2)}${bp}`;
+  }
+  if (featKey === "mean_depth") {
+    return v >= 100 ? `${fmtNum(Number(v.toFixed(1)))}x` : `${v.toFixed(2)}x`;
+  }
+  if (featKey === "breadth_pct") {
+    return `${v.toFixed(1)}%`;
+  }
+  if (featKey === "mapped_ratio") {
+    return v <= 1.01 ? `${(v * 100).toFixed(2)}%` : `${v.toFixed(2)}%`;
+  }
+  return `${v.toFixed(3)}`;
+}
+
+function getTierBadgeClass(tier) {
+  const t = String(tier || "").toLowerCase();
+  if (t.includes("heavy") || t.includes("high")) return "tier-heavy";
+  if (t.includes("med") || t.includes("mod")) return "tier-medium";
+  return "tier-light";
+}
+
+function formatRuleMetricVal(metric, val) {
+  const m = String(metric || "").toLowerCase();
+  const n = toFiniteNumber(val, 0);
+  if (m.includes("pct")) return `${n.toFixed(1)}%`;
+  if (m.includes("cov") || m.includes("depth")) return `${n.toFixed(1)}x`;
+  if (m.includes("bin")) return `bin ${Math.round(n)}`;
+  return n.toFixed(1);
+}
+
+function formatRuleSignedMargin(metric, margin) {
+  const m = String(metric || "").toLowerCase();
+  const n = toFiniteNumber(margin, 0);
+  const sign = n >= 0 ? "+" : "−";
+  const abs = Math.abs(n);
+  if (m.includes("pct")) return `${sign}${abs.toFixed(1)}%`;
+  if (m.includes("cov") || m.includes("depth")) return `${sign}${abs.toFixed(1)}x`;
+  if (m.includes("bin")) return `${sign}${abs.toFixed(1)} bin`;
+  return `${sign}${abs.toFixed(1)}`;
+}
+
+function computeSpearmanCorr(xs, ys) {
+  const pairs = [];
+  for (let i = 0; i < Math.min(xs.length, ys.length); i++) {
+    const x = Number(xs[i]);
+    const y = Number(ys[i]);
+    if (Number.isFinite(x) && Number.isFinite(y)) pairs.push([x, y]);
+  }
+  const n = pairs.length;
+  if (n < 3) return null;
+  const rankify = (arr) => {
+    const sorted = arr.map((v, idx) => ({ v, idx })).sort((a, b) => a.v - b.v);
+    const ranks = new Array(arr.length);
+    let i = 0;
+    while (i < sorted.length) {
+      let j = i;
+      while (j + 1 < sorted.length && sorted[j + 1].v === sorted[i].v) j++;
+      const avg = (i + j) / 2 + 1;
+      for (let k = i; k <= j; k++) ranks[sorted[k].idx] = avg;
+      i = j + 1;
+    }
+    return ranks;
+  };
+  const rx = rankify(pairs.map((p) => p[0]));
+  const ry = rankify(pairs.map((p) => p[1]));
+  const meanX = rx.reduce((a, b) => a + b, 0) / n;
+  const meanY = ry.reduce((a, b) => a + b, 0) / n;
+  let num = 0;
+  let denX = 0;
+  let denY = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = rx[i] - meanX;
+    const dy = ry[i] - meanY;
+    num += dx * dy;
+    denX += dx * dx;
+    denY += dy * dy;
+  }
+  if (denX <= 0 || denY <= 0) return 0;
+  return num / Math.sqrt(denX * denY);
+}
+
+function syncXaiDefaultSelections() {
+  const local = (XAI_DATA && Array.isArray(XAI_DATA.local_explanations)) ? XAI_DATA.local_explanations : [];
+  const p3 = (XAI_DATA && Array.isArray(XAI_DATA.phase3_explanations)) ? XAI_DATA.phase3_explanations : [];
+  if (local.length) {
+    const keep = selectedXaiChrom && local.some((e) => e.chrom === selectedXaiChrom);
+    if (!keep) {
+      const pref = local.find((e) => normalizeChromKey(e.chrom) === "2") || local[0];
+      selectedXaiChrom = pref.chrom;
+    }
+  } else {
+    selectedXaiChrom = null;
+  }
+  if (p3.length) {
+    const keepP3 = selectedXaiP3Id && p3.some((c) => c.contig_id === selectedXaiP3Id);
+    if (!keepP3) selectedXaiP3Id = p3[0].contig_id;
+  } else {
+    selectedXaiP3Id = null;
+  }
+}
+
+function renderXaiEmptyState(message) {
+  const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  set("xai-kpi-additivity", "—");
+  set("xai-kpi-additivity-sub", "Awaiting XAI audit");
+  set("xai-kpi-driver", "—");
+  set("xai-kpi-driver-sub", "Import JSON or TSV");
+  set("xai-kpi-r2", "—");
+  set("xai-kpi-r2-sub", "LOO CV R²");
+  set("xai-kpi-scope", "—");
+  set("xai-kpi-scope-sub", "No audit loaded");
+  const pill = document.getElementById("xai-source-pill");
+  if (pill) pill.textContent = "Awaiting XAI File";
+  const msgHtml = `<div class="xai-empty-state">${escapeHtml(message)}</div>`;
+  const gb = document.getElementById("xai-global-bars");
+  const wf = document.getElementById("xai-waterfall-chart");
+  const st = document.getElementById("xai-decision-stepper");
+  const tb = document.getElementById("xai-audit-tbody");
+  const p3r = document.getElementById("xai-p3-rules");
+  const p3cf = document.getElementById("xai-p3-counterfactual");
+  if (gb) gb.innerHTML = msgHtml;
+  if (wf) wf.innerHTML = msgHtml;
+  if (st) st.innerHTML = "";
+  if (tb) tb.innerHTML = `<tr><td colspan="8" class="empty-row-cell">${escapeHtml(message)}</td></tr>`;
+  if (p3r) p3r.innerHTML = msgHtml;
+  if (p3cf) p3cf.innerHTML = "";
+  set("xai-local-rationale", "—");
+  set("xai-p3-rationale", "—");
+}
+
+function renderXaiKpis() {
+  const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  const ms = (XAI_DATA && XAI_DATA.model_summary) || {};
+  const audit = (XAI_DATA && XAI_DATA.efficiency_audit) || {};
+  const globals = (XAI_DATA && Array.isArray(XAI_DATA.global_importance)) ? XAI_DATA.global_importance : [];
+  const locals = (XAI_DATA && Array.isArray(XAI_DATA.local_explanations)) ? XAI_DATA.local_explanations : [];
+  const p3 = (XAI_DATA && Array.isArray(XAI_DATA.phase3_explanations)) ? XAI_DATA.phase3_explanations : [];
+
+  // KPI 1: Shapley Additivity Proof
+  const passed = audit.all_axioms_passed !== false;
+  const addEl = document.getElementById("xai-kpi-additivity");
+  if (addEl) {
+    addEl.textContent = passed ? "100.0%" : "Audit Check";
+    addEl.classList.toggle("positive", passed);
+  }
+  const errStr = audit.tree_shap_max_abs_err_log != null
+    ? `Max err ${fmtSciErr(audit.tree_shap_max_abs_err_log)} · Exact TreeSHAP`
+    : "Exact Shapley efficiency verified";
+  set("xai-kpi-additivity-sub", errStr);
+
+  // KPI 2: Top Workload Driver
+  const topDriver = globals.slice().sort(
+    (a, b) => toFiniteNumber(b.mean_abs_shap_log, 0) - toFiniteNumber(a.mean_abs_shap_log, 0)
+  )[0];
+  if (topDriver) {
+    set("xai-kpi-driver", topDriver.label || getXaiFeatureLabel(topDriver.feature));
+    const share = toFiniteNumber(topDriver.shap_log_share_pct, 0).toFixed(1);
+    const rhoPart = topDriver.spearman_corr != null && Number.isFinite(Number(topDriver.spearman_corr))
+      ? ` · ρ = ${fmtSignedNum(topDriver.spearman_corr, 2)}`
+      : "";
+    set("xai-kpi-driver-sub", `${share}% Mean |SHAP|${rhoPart}`);
+  } else {
+    set("xai-kpi-driver", "—");
+    set("xai-kpi-driver-sub", "No global attributions");
+  }
+
+  // KPI 3: OOF Model Fidelity
+  const r2Cv = ms.r2_cv != null && Number.isFinite(Number(ms.r2_cv)) ? Number(ms.r2_cv) : null;
+  const r2Train = ms.r2_train != null && Number.isFinite(Number(ms.r2_train)) ? Number(ms.r2_train) : null;
+  const baseR2 = ms.baseline_linear_cv_r2 != null && Number.isFinite(Number(ms.baseline_linear_cv_r2))
+    ? Number(ms.baseline_linear_cv_r2)
+    : null;
+  if (r2Cv !== null) {
+    set("xai-kpi-r2", `R² ${r2Cv.toFixed(3)}`);
+    const subParts = [];
+    if (baseR2 !== null) {
+      const baseFmt = Math.abs(baseR2) >= 10 ? baseR2.toFixed(1) : baseR2.toFixed(3);
+      subParts.push(`vs Linear ${baseFmt}`);
+    }
+    if (ms.mae_cv_reads != null && Number.isFinite(Number(ms.mae_cv_reads))) {
+      subParts.push(`MAE ${fmtCompactReads(ms.mae_cv_reads)}`);
+    } else {
+      subParts.push(ms.cv_strategy || "LOO CV");
+    }
+    set("xai-kpi-r2-sub", subParts.join(" · "));
+  } else if (r2Train !== null) {
+    set("xai-kpi-r2", `R² ${r2Train.toFixed(3)}`);
+    set("xai-kpi-r2-sub", "In-sample fit (TSV import)");
+  } else {
+    set("xai-kpi-r2", "—");
+    set("xai-kpi-r2-sub", "CV metrics in xai_report.json");
+  }
+
+  // KPI 4: Explainability Scope
+  set("xai-kpi-scope", p3.length > 0 ? "Ph 1.2–1.4 + Ph 3" : "Ph 1.2–1.4");
+  set("xai-kpi-scope-sub", `${fmtNum(locals.length)} chroms · ${fmtNum(p3.length)} contigs audited`);
+}
+
+function renderXaiGlobal() {
+  const barsWrap = document.getElementById("xai-global-bars");
+  const metaWrap = document.getElementById("xai-model-meta");
+  if (!barsWrap) return;
+
+  document.querySelectorAll("#xai-metric-tabs .xai-seg-btn").forEach((btn) => {
+    const active = btn.dataset.xaiMetric === xaiGlobalMetric;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+
+  const globals = (XAI_DATA && Array.isArray(XAI_DATA.global_importance)) ? XAI_DATA.global_importance : [];
+  if (!globals.length) {
+    barsWrap.innerHTML = `<div class="xai-empty-state">No global feature attribution rows present.</div>`;
+    if (metaWrap) metaWrap.innerHTML = "";
+    return;
+  }
+
+  const metricKeyMap = {
+    shap_log: "mean_abs_shap_log",
+    shap_reads: "mean_abs_shap_reads",
+    perm: "perm_importance_r2_drop",
+    mdi: "mdi_importance"
+  };
+  const primaryKey = metricKeyMap[xaiGlobalMetric] || "mean_abs_shap_log";
+  const hasMetric = globals.some((g) => g && g[primaryKey] != null && Number.isFinite(Number(g[primaryKey])));
+
+  if (!hasMetric) {
+    barsWrap.innerHTML = `<div class="xai-empty-state">This secondary importance metric is not embedded in the imported TSV file. Switch to <strong>TreeSHAP (Log)</strong> or import a full <code>xai_report.json</code>.</div>`;
+  } else {
+    const rows = globals.map((g) => {
+      const val = toFiniteNumber(g[primaryKey], 0);
+      let valText = "";
+      let shareText = "";
+      let barCls = "fill-accent";
+      if (xaiGlobalMetric === "shap_log") {
+        valText = `${val.toFixed(3)} log`;
+        shareText = `${toFiniteNumber(g.shap_log_share_pct, 0).toFixed(1)}%`;
+        barCls = "fill-accent";
+      } else if (xaiGlobalMetric === "shap_reads") {
+        valText = `${fmtCompactReads(val)} reads`;
+        shareText = `${toFiniteNumber(g.shap_reads_share_pct, 0).toFixed(1)}%`;
+        barCls = "fill-accent";
+      } else if (xaiGlobalMetric === "perm") {
+        const stdPart = g.perm_importance_std != null && Number.isFinite(Number(g.perm_importance_std))
+          ? ` ± ${toFiniteNumber(g.perm_importance_std, 0).toFixed(3)}`
+          : "";
+        valText = `ΔR² ${val.toFixed(3)}${stdPart}`;
+        shareText = "";
+        barCls = "fill-positive";
+      } else {
+        valText = val.toFixed(3);
+        shareText = `${toFiniteNumber(g.mdi_share_pct, 0).toFixed(1)}%`;
+        barCls = "fill-amber";
+      }
+      return { g, val, valText, shareText, barCls };
+    }).sort((a, b) => b.val - a.val);
+
+    const maxV = Math.max(1e-9, ...rows.map((r) => Math.max(0, r.val)));
+
+    barsWrap.innerHTML = rows.map(({ g, val, valText, shareText, barCls }) => {
+      const widthPct = Math.min(100, Math.max(0, (Math.max(0, val) / maxV) * 100));
+      const dirRaw = String(g.direction || "mixed").toLowerCase();
+      const dirCls = dirRaw.startsWith("pos") ? "dir-pos" : dirRaw.startsWith("neg") ? "dir-neg" : "dir-mix";
+      const dirLabel = dirRaw.startsWith("pos") ? "+ Positive" : dirRaw.startsWith("neg") ? "− Negative" : "~ Mixed";
+      const rhoHtml = g.spearman_corr != null && Number.isFinite(Number(g.spearman_corr))
+        ? `<span class="xai-rho-tag">ρ = ${escapeHtml(fmtSignedNum(g.spearman_corr, 2))}</span>`
+        : "";
+      const shareHtml = shareText ? `<strong>${escapeHtml(shareText)}</strong>` : "";
+      return `
+        <div class="xai-feat-row">
+          <div class="xai-feat-head">
+            <div class="xai-feat-title">
+              <span>${escapeHtml(g.label || getXaiFeatureLabel(g.feature))}</span>
+              <code>${escapeHtml(g.feature)}</code>
+              <span class="xai-dir-pill ${dirCls}">${dirLabel}</span>
+              ${rhoHtml}
+            </div>
+            <div class="xai-feat-stats">
+              <span>${escapeHtml(valText)}</span>
+              ${shareHtml}
+            </div>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${barCls}" data-target-w="${widthPct.toFixed(1)}" style="width:0%"></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+    animateBarsIn(barsWrap);
+  }
+
+  if (metaWrap) {
+    const ms = (XAI_DATA && XAI_DATA.model_summary) || {};
+    const chips = [];
+    if (ms.model) {
+      chips.push(`Model: <strong>${escapeHtml(ms.model)}${ms.n_estimators ? ` (${fmtNum(ms.n_estimators)} trees)` : ""}</strong>`);
+    }
+    if (ms.target_transform) chips.push(`Target: <strong>${escapeHtml(ms.target_transform)}(reads)</strong>`);
+    if (ms.cv_strategy) chips.push(`CV: <strong>${escapeHtml(ms.cv_strategy)}</strong>`);
+    if (ms.n_samples != null) chips.push(`Samples: <strong>${fmtNum(ms.n_samples)} chroms</strong>`);
+    if (ms.base_value_reads != null && Number.isFinite(Number(ms.base_value_reads))) {
+      chips.push(`Base E[f(X)]: <strong>${escapeHtml(fmtCompactReads(ms.base_value_reads))} reads</strong>`);
+    }
+    metaWrap.innerHTML = chips.map((c) => `<span class="xai-meta-chip">${c}</span>`).join("");
+  }
+}
+
+function resolveQuickXaiChroms(locals) {
+  const preferred = ["2", "1", "20", "MT", "Y"];
+  const picked = [];
+  const used = new Set();
+  for (const target of preferred) {
+    const found = locals.find((e) => normalizeChromKey(e.chrom) === target);
+    if (found && !used.has(found.chrom)) {
+      picked.push(found.chrom);
+      used.add(found.chrom);
+    }
+  }
+  for (const entry of locals) {
+    if (picked.length >= 5) break;
+    if (!used.has(entry.chrom)) {
+      picked.push(entry.chrom);
+      used.add(entry.chrom);
+    }
+  }
+  return picked;
+}
+
+function getSelectedXaiEntry() {
+  const locals = (XAI_DATA && Array.isArray(XAI_DATA.local_explanations)) ? XAI_DATA.local_explanations : [];
+  if (!locals.length) return null;
+  return locals.find((e) => e.chrom === selectedXaiChrom) || locals[0];
+}
+
+function renderXaiWaterfall() {
+  const selectEl = document.getElementById("xai-chrom-select");
+  const chipsEl = document.getElementById("xai-quick-chips");
+  const chartEl = document.getElementById("xai-waterfall-chart");
+  const tierPill = document.getElementById("xai-local-tier-pill");
+  const rationaleEl = document.getElementById("xai-local-rationale");
+  if (!chartEl) return;
+
+  document.querySelectorAll("#xai-space-tabs .xai-seg-btn").forEach((btn) => {
+    const active = btn.dataset.xaiSpace === xaiSpaceMode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+
+  const locals = (XAI_DATA && Array.isArray(XAI_DATA.local_explanations)) ? XAI_DATA.local_explanations : [];
+  if (!locals.length) {
+    if (selectEl) selectEl.textContent = "";
+    if (chipsEl) chipsEl.textContent = "";
+    chartEl.innerHTML = `<div class="xai-empty-state">No per-chromosome local explanations available.</div>`;
+    if (tierPill) tierPill.textContent = "—";
+    if (rationaleEl) rationaleEl.textContent = "—";
+    return;
+  }
+
+  const entry = getSelectedXaiEntry();
+  selectedXaiChrom = entry.chrom;
+
+  // Populate chromosome dropdown safely
+  if (selectEl) {
+    selectEl.textContent = "";
+    locals.forEach((e) => {
+      const opt = document.createElement("option");
+      opt.value = e.chrom;
+      const tierTag = e.group ? ` · ${e.group}` : "";
+      opt.textContent = `${formatChromLabel(e.chrom)} (${fmtCompactReads(e.mapped_reads)} reads${tierTag})`;
+      if (e.chrom === selectedXaiChrom) opt.selected = true;
+      selectEl.appendChild(opt);
+    });
+  }
+
+  // Quick highlight chips bound dynamically to loaded chroms
+  if (chipsEl) {
+    const quickChroms = resolveQuickXaiChroms(locals);
+    chipsEl.innerHTML = `<span class="meta-label">Quick Inspect:</span>` + quickChroms.map((ch) => {
+      const isAct = ch === selectedXaiChrom;
+      return `<button type="button" class="range-chip xai-chrom-chip${isAct ? " active" : ""}" data-chrom="${escapeHtml(ch)}">${escapeHtml(formatChromLabel(ch))}</button>`;
+    }).join("");
+    chipsEl.querySelectorAll(".xai-chrom-chip").forEach((btn) => {
+      btn.addEventListener("click", () => selectXaiChrom(btn.dataset.chrom));
+    });
+  }
+
+  if (tierPill) {
+    tierPill.textContent = `${formatChromLabel(entry.chrom)} · ${entry.group || "Audited"}`;
+  }
+
+  const ms = (XAI_DATA && XAI_DATA.model_summary) || {};
+  const isLog = xaiSpaceMode === "log";
+  const shapObj = isLog ? (entry.shap_log || {}) : (entry.shap_reads || {});
+  const multObj = entry.multiplicative_factors || {};
+  const featureKeys = Object.keys(shapObj);
+
+  if (!featureKeys.length) {
+    chartEl.innerHTML = `<div class="xai-empty-state">Selected attribution space (${escapeHtml(isLog ? "log" : "reads")}) is not present in this file.</div>`;
+    if (rationaleEl) rationaleEl.textContent = entry.rationale || "—";
+    return;
+  }
+
+  const rows = featureKeys.map((k) => {
+    const phi = toFiniteNumber(shapObj[k], 0);
+    const mult = multObj[k] != null && Number.isFinite(Number(multObj[k]))
+      ? Number(multObj[k])
+      : Math.exp(toFiniteNumber((entry.shap_log || {})[k], 0));
+    return { key: k, phi, mult };
+  }).sort((a, b) => Math.abs(b.phi) - Math.abs(a.phi));
+
+  const sumPhi = rows.reduce((acc, r) => acc + r.phi, 0);
+  const sumAbsPhi = Math.max(1e-9, rows.reduce((acc, r) => acc + Math.abs(r.phi), 0));
+  const maxAbs = Math.max(1e-9, ...rows.map((r) => Math.abs(r.phi)));
+
+  const baseVal = isLog
+    ? toFiniteNumber(entry.base_value_log, toFiniteNumber(ms.base_value_log, 0))
+    : toFiniteNumber(entry.base_value_reads, toFiniteNumber(ms.base_value_reads, 0));
+  const predVal = isLog
+    ? toFiniteNumber(entry.pred_log, baseVal + sumPhi)
+    : (entry.model_fit_reads != null ? toFiniteNumber(entry.model_fit_reads, baseVal + sumPhi) : toFiniteNumber(entry.pred_cost_reads, baseVal + sumPhi));
+  const rowErr = Math.abs((baseVal + sumPhi) - predVal);
+
+  const baseDisplay = isLog
+    ? `${baseVal.toFixed(3)} log (${fmtCompactReads(entry.base_value_reads ?? ms.base_value_reads ?? Math.expm1(baseVal))} reads)`
+    : `${fmtCompactReads(baseVal)} reads`;
+
+  const predReadsShown = entry.pred_cost_reads != null ? fmtCompactReads(entry.pred_cost_reads) : fmtCompactReads(Math.expm1(predVal));
+  const actualReadsShown = entry.mapped_reads != null ? fmtCompactReads(entry.mapped_reads) : "—";
+  const predDisplay = isLog
+    ? `${predVal.toFixed(3)} log · Pred ${predReadsShown} · Actual ${actualReadsShown}`
+    : `${fmtCompactReads(predVal)} fit · CV Pred ${predReadsShown} · Actual ${actualReadsShown}`;
+
+  const featureRowsHtml = rows.map((r) => {
+    const isPos = r.phi > 1e-12;
+    const isNeg = r.phi < -1e-12;
+    const halfWidthPct = Math.min(49, (Math.abs(r.phi) / maxAbs) * 48);
+    const barHtml = isPos
+      ? `<div class="wf-bar-pos" style="width:${halfWidthPct.toFixed(1)}%"></div>`
+      : isNeg
+        ? `<div class="wf-bar-neg" style="width:${halfWidthPct.toFixed(1)}%"></div>`
+        : "";
+    const phiCls = isPos ? "pos" : isNeg ? "neg" : "zero";
+    const phiText = isLog ? fmtSignedNum(r.phi, 3) : `${fmtSignedReads(r.phi)}`;
+    const badgeCls = isPos ? "pos" : isNeg ? "neg" : "neu";
+    const badgeText = isLog
+      ? fmtMultFactor(r.mult)
+      : `${((Math.abs(r.phi) / sumAbsPhi) * 100).toFixed(0)}% share`;
+
+    return `
+      <div class="wf-row">
+        <div class="wf-label-col">
+          <span class="wf-feat-name">${escapeHtml(getXaiFeatureLabel(r.key))}</span>
+          <span class="wf-feat-val">${escapeHtml(formatXaiFeatureValue(r.key, entry))}</span>
+        </div>
+        <div class="wf-diverging-track" aria-hidden="true">
+          <div class="wf-axis"></div>
+          ${barHtml}
+        </div>
+        <div class="wf-val-col">
+          <span class="wf-phi ${phiCls}">${escapeHtml(phiText)}</span>
+          <span class="xai-mult-badge ${badgeCls}">${escapeHtml(badgeText)}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  const unc = entry.uncertainty;
+  let uncHtml = "";
+  if (unc && (unc.p10_reads != null || unc.p90_reads != null)) {
+    const p10 = fmtCompactReads(unc.p10_reads);
+    const p90 = fmtCompactReads(unc.p90_reads);
+    const med = unc.median_reads != null ? ` · median <strong>${escapeHtml(fmtCompactReads(unc.median_reads))}</strong>` : "";
+    const std = unc.std_reads != null ? ` · σ = <strong>${escapeHtml(fmtCompactReads(unc.std_reads))}</strong>` : "";
+    uncHtml = `
+      <div class="wf-uncertainty">
+        <span>Ensemble Uncertainty [p10 – p90]: <strong>${escapeHtml(p10)} – ${escapeHtml(p90)} reads</strong>${med}${std}</span>
+        <span class="wf-axiom-ok">Additivity err ${escapeHtml(fmtSciErr(rowErr))}</span>
+      </div>
+    `;
+  } else {
+    uncHtml = `
+      <div class="wf-uncertainty">
+        <span>Exact Shapley Check: <code>E[f(X)] + Σφᵢ = f(x)</code></span>
+        <span class="wf-axiom-ok">Err ${escapeHtml(fmtSciErr(rowErr))}</span>
+      </div>
+    `;
+  }
+
+  chartEl.innerHTML = `
+    <div class="wf-anchor-row wf-base">
+      <span class="wf-anchor-label">Baseline <code>E[f(X)]</code></span>
+      <span class="wf-anchor-val">${escapeHtml(baseDisplay)}</span>
+    </div>
+    ${featureRowsHtml}
+    <div class="wf-anchor-row wf-pred">
+      <span class="wf-anchor-label">Prediction <code>f(x) = E[f(X)] + Σφᵢ</code></span>
+      <span class="wf-anchor-val">${escapeHtml(predDisplay)}</span>
+    </div>
+    ${uncHtml}
+  `;
+
+  if (rationaleEl) {
+    const fallbackRat = `${formatChromLabel(entry.chrom)} (${entry.group || "Audited"}): primary upward push from ${getXaiFeatureLabel(rows[0].key)} (${isLog ? fmtMultFactor(rows[0].mult) : fmtSignedReads(rows[0].phi)}).`;
+    rationaleEl.innerHTML = `<strong>${escapeHtml(formatChromLabel(entry.chrom))} Attribution Rationale:</strong> ${escapeHtml(entry.rationale || fallbackRat)}`;
+  }
+}
+
+function getExtremeDriver(entry, positive) {
+  const explicit = positive ? entry.top_positive_driver : entry.top_negative_driver;
+  const shapLog = entry.shap_log || {};
+  const mults = entry.multiplicative_factors || {};
+  let key = explicit;
+  if (!key || !(key in shapLog)) {
+    let bestKey = null;
+    let bestVal = positive ? 0 : 0;
+    for (const [k, rawV] of Object.entries(shapLog)) {
+      const v = toFiniteNumber(rawV, 0);
+      if (positive ? (v > bestVal) : (v < bestVal)) {
+        bestVal = v;
+        bestKey = k;
+      }
+    }
+    key = bestKey;
+  }
+  if (!key) return null;
+  const phi = toFiniteNumber(shapLog[key], 0);
+  if (positive && phi <= 0 && !explicit) return null;
+  if (!positive && phi >= 0 && !explicit) return null;
+  const mult = mults[key] != null && Number.isFinite(Number(mults[key]))
+    ? Number(mults[key])
+    : Math.exp(phi);
+  return { key, phi, mult };
+}
+
+function renderXaiDecisionTrace() {
+  const pill = document.getElementById("xai-trace-chrom-pill");
+  const stepperEl = document.getElementById("xai-decision-stepper");
+  const tbody = document.getElementById("xai-audit-tbody");
+  if (!stepperEl || !tbody) return;
+
+  const locals = (XAI_DATA && Array.isArray(XAI_DATA.local_explanations)) ? XAI_DATA.local_explanations : [];
+  if (!locals.length) {
+    if (pill) pill.textContent = "Selected: —";
+    stepperEl.innerHTML = "";
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-row-cell">No chromosome SHAP audit records loaded.</td></tr>`;
+    return;
+  }
+
+  const entry = getSelectedXaiEntry();
+  const dt = (entry && entry.decision_trace) || {};
+  if (pill) pill.textContent = `Selected: ${formatChromLabel(entry.chrom)}`;
+
+  const tier = dt.stage_1_2_tier || entry.group || "Audited";
+  const rankStr = dt.stage_1_2_rank != null ? `Rank #${fmtNum(dt.stage_1_2_rank)} of ${fmtNum(locals.length)}` : `${fmtNum(locals.length)} chroms`;
+  const beforeStr = dt.stage_1_3_bucket_load_before != null ? fmtCompactReads(dt.stage_1_3_bucket_load_before) : "—";
+  const afterStr = dt.stage_1_3_bucket_load_after != null ? fmtCompactReads(dt.stage_1_3_bucket_load_after) : "—";
+  const marginStr = dt.stage_1_3_margin_vs_next_bucket != null ? fmtCompactReads(dt.stage_1_3_margin_vs_next_bucket) : "—";
+  const speedStr = dt.stage_1_4_speed_score != null ? toFiniteNumber(dt.stage_1_4_speed_score, 0).toFixed(2) : "—";
+  const estTimeStr = dt.stage_1_4_est_time != null ? `${fmtNum(Math.round(toFiniteNumber(dt.stage_1_4_est_time, 0)))} u` : "—";
+
+  stepperEl.innerHTML = `
+    <article class="xai-step-card">
+      <div class="xai-step-top">
+        <span class="xai-step-badge">Stage 1.2</span>
+        <span class="xai-step-title">Tier &amp; Cost Rank</span>
+      </div>
+      <div class="xai-step-val">
+        <span class="xai-tier-badge ${getTierBadgeClass(tier)}">${escapeHtml(tier)}</span>
+        <span style="margin-left:6px">${escapeHtml(rankStr)}</span>
+      </div>
+      <div class="xai-step-meta">
+        Predicted cost <strong>${escapeHtml(fmtCompactReads(entry.pred_cost_reads))}</strong> vs. actual <strong>${escapeHtml(fmtCompactReads(entry.mapped_reads))}</strong> reads
+      </div>
+    </article>
+
+    <article class="xai-step-card">
+      <div class="xai-step-top">
+        <span class="xai-step-badge">Stage 1.3</span>
+        <span class="xai-step-title">LPT Mapper Packing</span>
+      </div>
+      <div class="xai-step-val"><code>${escapeHtml(dt.stage_1_3_mapper || "Unassigned")}</code></div>
+      <div class="xai-step-meta">
+        Bucket load: <strong>${escapeHtml(beforeStr)} → ${escapeHtml(afterStr)}</strong><br />
+        Margin vs. next bucket: <strong>${escapeHtml(marginStr)}</strong>
+      </div>
+    </article>
+
+    <article class="xai-step-card">
+      <div class="xai-step-top">
+        <span class="xai-step-badge">Stage 1.4</span>
+        <span class="xai-step-title">HLPT Node Schedule</span>
+      </div>
+      <div class="xai-step-val"><code>${escapeHtml(dt.stage_1_4_node || "Unassigned")}</code></div>
+      <div class="xai-step-meta">
+        Node speed score: <strong>${escapeHtml(speedStr)}</strong><br />
+        Est. node time: <strong>${escapeHtml(estTimeStr)}</strong>
+      </div>
+    </article>
+
+    <article class="xai-step-card">
+      <div class="xai-step-top">
+        <span class="xai-step-badge">Stage 1.5</span>
+        <span class="xai-step-title">YARN Execution Strategy</span>
+      </div>
+      <div class="xai-step-val">Contiguous Slicing</div>
+      <div class="xai-step-meta">${escapeHtml(dt.stage_1_5_note || "Scheduled via Stage 1.4 HLPT bucket plan with exact boundary clipping.")}</div>
+    </article>
+  `;
+
+  tbody.innerHTML = locals.map((e) => {
+    const isSel = e.chrom === selectedXaiChrom;
+    const ed = e.decision_trace || {};
+    const tierVal = ed.stage_1_2_tier || e.group || "—";
+    const posDrv = getExtremeDriver(e, true);
+    const negDrv = getExtremeDriver(e, false);
+    const posHtml = posDrv
+      ? `<span class="xai-driver-cell"><span>${escapeHtml(getXaiFeatureLabel(posDrv.key, true))}</span><span class="xai-mult-badge pos">${escapeHtml(fmtMultFactor(posDrv.mult))}</span></span>`
+      : `<span class="sub-chrom">—</span>`;
+    const negHtml = negDrv
+      ? `<span class="xai-driver-cell"><span>${escapeHtml(getXaiFeatureLabel(negDrv.key, true))}</span><span class="xai-mult-badge neg">${escapeHtml(fmtMultFactor(negDrv.mult))}</span></span>`
+      : `<span class="sub-chrom">None</span>`;
+    return `
+      <tr class="xai-chrom-row${isSel ? " selected" : ""}" data-chrom="${escapeHtml(e.chrom)}" tabindex="0" aria-selected="${isSel ? "true" : "false"}">
+        <td><code>${escapeHtml(formatChromLabel(e.chrom))}</code></td>
+        <td><span class="xai-tier-badge ${getTierBadgeClass(tierVal)}">${escapeHtml(tierVal)}</span></td>
+        <td class="num">${fmtNum(Math.round(toFiniteNumber(e.mapped_reads, 0)))}</td>
+        <td class="num"><strong>${fmtNum(Math.round(toFiniteNumber(e.pred_cost_reads, 0)))}</strong></td>
+        <td>${posHtml}</td>
+        <td>${negHtml}</td>
+        <td><code>${escapeHtml(ed.stage_1_3_mapper || "—")}</code></td>
+        <td><code>${escapeHtml(ed.stage_1_4_node || "—")}</code></td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll("tr.xai-chrom-row").forEach((row) => {
+    row.addEventListener("click", () => selectXaiChrom(row.dataset.chrom));
+    row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectXaiChrom(row.dataset.chrom);
+      }
+    });
+  });
+}
+
+function selectXaiChrom(chrom) {
+  if (!chrom) return;
+  selectedXaiChrom = chrom;
+  renderXaiWaterfall();
+  renderXaiDecisionTrace();
+}
+
+function renderXaiPhase3() {
+  const selectEl = document.getElementById("xai-p3-select");
+  const countPill = document.getElementById("xai-p3-count-pill");
+  const metaEl = document.getElementById("xai-p3-meta");
+  const rulesEl = document.getElementById("xai-p3-rules");
+  const cfEl = document.getElementById("xai-p3-counterfactual");
+  const ratEl = document.getElementById("xai-p3-rationale");
+  if (!rulesEl || !cfEl) return;
+
+  const p3List = (XAI_DATA && Array.isArray(XAI_DATA.phase3_explanations)) ? XAI_DATA.phase3_explanations : [];
+  if (countPill) countPill.textContent = `${fmtNum(p3List.length)} Contigs Audited`;
+
+  if (!p3List.length) {
+    if (selectEl) selectEl.textContent = "";
+    if (metaEl) metaEl.innerHTML = "";
+    rulesEl.innerHTML = `<div class="xai-empty-state">No Phase 3 contig rule-margin audits present in this file. Import <code>xai_report.json</code> or click Reset to view the verified Phase 3 ContigClust rules.</div>`;
+    cfEl.innerHTML = "";
+    if (ratEl) ratEl.textContent = "—";
+    return;
+  }
+
+  const contig = p3List.find((c) => c.contig_id === selectedXaiP3Id) || p3List[0];
+  selectedXaiP3Id = contig.contig_id;
+
+  if (selectEl) {
+    selectEl.textContent = "";
+    p3List.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.contig_id;
+      opt.textContent = `${c.contig_id} · ${formatChromLabel(c.chrom)}:${fmtNum(c.start)}–${fmtNum(c.end)} (${c.class_label})`;
+      if (c.contig_id === selectedXaiP3Id) opt.selected = true;
+      selectEl.appendChild(opt);
+    });
+  }
+
+  const clsMeta = CONTIG_CLASS_META[contig.class_label] || CONTIG_CLASS_META.MIXED_FEATURE;
+  const m = contig.metrics || {};
+
+  if (metaEl) {
+    const metricChips = [];
+    const matchPctVal = m.match_pct ?? m.mean_match_pct;
+    const misPctVal = m.mismatch_pct ?? m.mean_mismatch_pct;
+    const indelPctVal = m.indel_pct ?? m.mean_indel_pct;
+    const gcPctVal = m.gc_pct ?? m.mean_gc_pct;
+    if (m.mean_cov != null) metricChips.push(`Cov <strong>${toFiniteNumber(m.mean_cov, 0).toFixed(1)}x</strong>`);
+    if (matchPctVal != null) metricChips.push(`Match <strong>${toFiniteNumber(matchPctVal, 0).toFixed(1)}%</strong>`);
+    if (misPctVal != null) metricChips.push(`Mis <strong>${toFiniteNumber(misPctVal, 0).toFixed(1)}%</strong>`);
+    if (indelPctVal != null) metricChips.push(`Indel <strong>${toFiniteNumber(indelPctVal, 0).toFixed(1)}%</strong>`);
+    if (gcPctVal != null) metricChips.push(`GC <strong>${toFiniteNumber(gcPctVal, 0).toFixed(1)}%</strong>`);
+    if (m.dominant_qual_bin != null) metricChips.push(`Qual <strong>bin ${Math.round(toFiniteNumber(m.dominant_qual_bin, 0))}</strong>`);
+
+    metaEl.innerHTML = `
+      <div class="xai-p3-id-group">
+        <code>${escapeHtml(contig.contig_id)}</code>
+        <code>${escapeHtml(formatChromLabel(contig.chrom))}:${fmtNum(toFiniteNumber(contig.start, 0))}–${fmtNum(toFiniteNumber(contig.end, 0))}</code>
+        <span class="xai-meta-chip">${fmtNum(toFiniteNumber(contig.length_bp, 0))} bp</span>
+        <span class="class-badge ${clsMeta.badge}">${escapeHtml(contig.class_label)}</span>
+        <span class="pill pill-neutral">Priority #${escapeHtml(contig.priority_rank != null ? contig.priority_rank : "—")}</span>
+        <span class="xai-meta-chip">Rule: <strong>${escapeHtml(contig.triggered_rule || "—")}</strong></span>
+      </div>
+      <div class="xai-p3-metrics-strip">
+        ${metricChips.map((ch) => `<span class="xai-meta-chip">${ch}</span>`).join("")}
+      </div>
+    `;
+  }
+
+  const rules = Array.isArray(contig.rule_margins) ? contig.rule_margins : [];
+  if (!rules.length) {
+    rulesEl.innerHTML = `<div class="xai-empty-state">No rule margin vector embedded for this contig.</div>`;
+  } else {
+    rulesEl.innerHTML = rules.map((r, idx) => {
+      const rMeta = CONTIG_CLASS_META[r.rule] || CONTIG_CLASS_META.MIXED_FEATURE;
+      const val = toFiniteNumber(r.value, 0);
+      const thresh = toFiniteNumber(r.threshold, 0);
+      const margin = toFiniteNumber(r.margin, 0);
+      const isTrig = Boolean(r.triggered);
+      const metricLower = String(r.metric || "").toLowerCase();
+      const maxScale = metricLower.includes("pct")
+        ? 100
+        : Math.max(thresh * 2, val * 1.25, 4);
+      const fillPct = Math.min(100, Math.max(0, (val / Math.max(1e-6, maxScale)) * 100));
+      const threshPct = Math.min(99, Math.max(1, (thresh / Math.max(1e-6, maxScale)) * 100));
+      const marginCls = (isTrig || margin >= 0) ? "pos" : "neg";
+
+      return `
+        <div class="xai-rule-item${isTrig ? " triggered" : ""}">
+          <div class="xai-rule-top">
+            <div class="xai-rule-name">
+              <span>#${idx + 1}</span>
+              <span class="class-badge ${rMeta.badge}">${escapeHtml(r.rule)}</span>
+            </div>
+            <span class="xai-rule-status ${isTrig ? "triggered" : "not-met"}">${isTrig ? "TRIGGERED" : "NOT MET"}</span>
+          </div>
+          <div class="xai-rule-nums">
+            <span><code>${escapeHtml(r.metric)}</code> = <strong>${escapeHtml(formatRuleMetricVal(r.metric, val))}</strong> (rule ${escapeHtml(r.op || ">=")} ${escapeHtml(formatRuleMetricVal(r.metric, thresh))})</span>
+            <span class="xai-margin-tag ${marginCls}">Margin ${escapeHtml(formatRuleSignedMargin(r.metric, margin))}</span>
+          </div>
+          <div class="xai-rule-track" aria-hidden="true">
+            <div class="xai-rule-fill ${isTrig ? "fill-accent" : "fill-baseline"}" style="width:${fillPct.toFixed(1)}%"></div>
+            <div class="xai-rule-thresh" style="left:${threshPct.toFixed(1)}%" title="Threshold ${escapeHtml(formatRuleMetricVal(r.metric, thresh))}"></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  const nf = contig.nearest_flip;
+  if (nf && typeof nf === "object") {
+    const tgtMeta = CONTIG_CLASS_META[nf.target_class] || CONTIG_CLASS_META.MIXED_FEATURE;
+    const deltaStr = nf.delta != null && Number.isFinite(Number(nf.delta))
+      ? formatRuleSignedMargin(nf.metric, nf.delta)
+      : "—";
+    cfEl.innerHTML = `
+      <div class="xai-cf-card">
+        <div class="xai-cf-head">
+          <span class="class-badge ${clsMeta.badge}">${escapeHtml(contig.class_label)}</span>
+          <span class="xai-cf-arrow" aria-hidden="true">→</span>
+          <span class="class-badge ${tgtMeta.badge}">${escapeHtml(nf.target_class || "Alternate Class")}</span>
+        </div>
+        <div class="xai-cf-delta">
+          <span>Smallest Flip:</span>
+          <code>${escapeHtml(nf.metric || "metric")}</code>
+          <span>${escapeHtml(deltaStr)}</span>
+        </div>
+        <p class="xai-cf-text">${escapeHtml(nf.summary || "Minimum threshold perturbation required to reclassify this contig.")}</p>
+      </div>
+    `;
+  } else {
+    cfEl.innerHTML = `<div class="xai-empty-state">No nearest class-flip counterfactual recorded for this contig.</div>`;
+  }
+
+  if (ratEl) {
+    ratEl.innerHTML = `<strong>Biological &amp; Rule Rationale:</strong> ${escapeHtml(contig.rationale || contig.triggered_rule || "Deterministic rule classification verified.")}`;
+  }
+}
+
+function renderXaiAll() {
+  if (!XAI_DATA) return;
+  renderXaiKpis();
+  renderXaiGlobal();
+  renderXaiWaterfall();
+  renderXaiDecisionTrace();
+  renderXaiPhase3();
+}
+
+function tryImportXaiJson(obj, fileName) {
+  if (!obj || typeof obj !== "object") return false;
+  const modStr = String(obj.module || "").toLowerCase();
+  const lname = String(fileName || "").toLowerCase();
+  const hasLocals = Array.isArray(obj.local_explanations) && obj.local_explanations.length > 0;
+  const hasGlobals = Array.isArray(obj.global_importance) && obj.global_importance.length > 0;
+  const hasP3 = Array.isArray(obj.phase3_explanations) && obj.phase3_explanations.length > 0;
+  const looksXai = modStr.includes("xai")
+    || (hasLocals && (hasGlobals || Boolean(obj.model_summary) || Boolean(obj.efficiency_audit)))
+    || (lname.includes("xai") && (hasLocals || hasP3));
+  if (!looksXai) return false;
+
+  XAI_DATA = obj;
+  isImportedXai = true;
+  selectedXaiChrom = null;
+  selectedXaiP3Id = null;
+  syncXaiDefaultSelections();
+
+  const pill = document.getElementById("xai-source-pill");
+  const resetBtn = document.getElementById("btn-xai-reset");
+  if (pill) pill.textContent = `Imported (${fileName})`;
+  if (resetBtn) resetBtn.hidden = !VERIFIED_XAI_DATA;
+  renderXaiAll();
+  return true;
+}
+
+function tryImportXaiTsv(txt, fileName) {
+  const lines = String(txt || "").trim().split(/\r?\n/).filter(Boolean);
+  if (lines.length < 2) return false;
+  const rawHdr = lines[0].split("\t").map((c) => c.trim());
+  const hdr = rawHdr.map((c) => c.toLowerCase());
+  const chromIdx = hdr.indexOf("chrom");
+  if (chromIdx < 0) return false;
+
+  const logShapCols = [];
+  const readShapCols = [];
+  const multCols = new Map();
+
+  hdr.forEach((col, idx) => {
+    if (col.startsWith("shap_log_")) {
+      logShapCols.push({ feat: col.slice("shap_log_".length), idx });
+    } else if (col.startsWith("shap_reads_")) {
+      readShapCols.push({ feat: col.slice("shap_reads_".length), idx });
+    } else if (col.startsWith("shap_read_")) {
+      readShapCols.push({ feat: col.slice("shap_read_".length), idx });
+    } else if (col.startsWith("phi_log_")) {
+      logShapCols.push({ feat: col.slice("phi_log_".length), idx });
+    } else if (col.startsWith("shap_") && !/^shap_(sum|err|error|total|base|pred|check|abs_err)/.test(col)) {
+      logShapCols.push({ feat: col.slice("shap_".length), idx });
+    } else if (col.startsWith("phi_") && !/^phi_(sum|err|error|total|base|pred|check)/.test(col)) {
+      logShapCols.push({ feat: col.slice("phi_".length), idx });
+    } else if (col.startsWith("mult_")) {
+      multCols.set(col.slice("mult_".length), idx);
+    } else if (col.startsWith("factor_")) {
+      multCols.set(col.slice("factor_".length), idx);
+    }
+  });
+
+  if (!logShapCols.length && !readShapCols.length) return false;
+
+  const idxOfAny = (...names) => {
+    for (const nm of names) {
+      const i = hdr.indexOf(nm);
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+
+  const featureNames = Array.from(new Set([
+    ...logShapCols.map((c) => c.feat),
+    ...readShapCols.map((c) => c.feat)
+  ]));
+
+  const locals = [];
+  let maxErrLog = 0;
+  let maxErrReads = 0;
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split("\t");
+    const chrom = (cols[chromIdx] || "").trim();
+    if (!chrom) continue;
+
+    const getNum = (idx, fallback = null) => {
+      if (idx < 0 || cols[idx] === undefined || cols[idx].trim() === "") return fallback;
+      const n = Number(cols[idx]);
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const getStr = (idx, fallback = "") => (idx >= 0 && cols[idx] !== undefined ? cols[idx].trim() : fallback);
+
+    const features = {};
+    featureNames.forEach((fn) => {
+      const fi = hdr.indexOf(fn.toLowerCase());
+      const v = getNum(fi, null);
+      if (v !== null) features[fn] = v;
+    });
+
+    const shapLog = {};
+    const multFactors = {};
+    logShapCols.forEach(({ feat, idx }) => {
+      const phi = getNum(idx, 0);
+      shapLog[feat] = phi;
+      const mIdx = multCols.has(feat) ? multCols.get(feat) : -1;
+      multFactors[feat] = getNum(mIdx, Math.exp(phi));
+    });
+
+    const shapReads = {};
+    readShapCols.forEach(({ feat, idx }) => {
+      shapReads[feat] = getNum(idx, 0);
+    });
+
+    const sumLogPhi = Object.values(shapLog).reduce((a, b) => a + b, 0);
+    const sumReadPhi = Object.values(shapReads).reduce((a, b) => a + b, 0);
+
+    const baseLog = getNum(idxOfAny("base_value_log", "base_log", "expected_value_log"), 0);
+    const predLog = getNum(idxOfAny("pred_log", "prediction_log", "f_x_log"), baseLog + sumLogPhi);
+    const baseReads = getNum(idxOfAny("base_value_reads", "base_reads", "expected_value_reads"), Math.expm1(baseLog));
+    const mappedReads = getNum(idxOfAny("mapped_reads", "actual_reads", "reads"), 0);
+    const predReads = getNum(idxOfAny("pred_cost_reads", "pred_reads", "predicted_cost", "pred_cost"), Math.expm1(predLog));
+    const modelFitReads = getNum(idxOfAny("model_fit_reads", "fit_reads"), readShapCols.length ? baseReads + sumReadPhi : predReads);
+
+    if (logShapCols.length) maxErrLog = Math.max(maxErrLog, Math.abs((baseLog + sumLogPhi) - predLog));
+    if (readShapCols.length) maxErrReads = Math.max(maxErrReads, Math.abs((baseReads + sumReadPhi) - modelFitReads));
+
+    const inferredBp = features.log_len != null
+      ? Math.round(features.log_len < 11 ? Math.pow(10, features.log_len) : Math.exp(features.log_len))
+      : 0;
+    const lengthBp = getNum(idxOfAny("length_bp", "chrom_len", "length"), inferredBp);
+    const group = getStr(idxOfAny("group", "tier", "stage_1_2_tier"), "Audited");
+    const mapper = getStr(idxOfAny("stage_1_3_mapper", "mapper", "lpt_mapper"), "—");
+    const node = getStr(idxOfAny("stage_1_4_node", "node", "hlpt_node"), "—");
+    const rationale = getStr(idxOfAny("rationale", "explanation"), "");
+
+    const uncP10 = getNum(idxOfAny("p10_reads", "unc_p10"), null);
+    const uncP90 = getNum(idxOfAny("p90_reads", "unc_p90"), null);
+    const uncMed = getNum(idxOfAny("median_reads", "p50_reads"), null);
+    const uncStd = getNum(idxOfAny("std_reads", "unc_std"), null);
+    const uncertainty = (uncP10 !== null || uncP90 !== null)
+      ? { p10_reads: uncP10 ?? predReads, median_reads: uncMed ?? predReads, p90_reads: uncP90 ?? predReads, std_reads: uncStd ?? 0 }
+      : null;
+
+    const entry = {
+      chrom,
+      length_bp: lengthBp,
+      mapped_reads: mappedReads,
+      pred_cost_reads: predReads,
+      model_fit_reads: modelFitReads,
+      group,
+      features,
+      base_value_log: baseLog,
+      pred_log: predLog,
+      shap_log: shapLog,
+      multiplicative_factors: multFactors,
+      base_value_reads: baseReads,
+      shap_reads: shapReads,
+      uncertainty,
+      decision_trace: {
+        stage_1_2_tier: group,
+        stage_1_2_rank: getNum(idxOfAny("stage_1_2_rank", "rank"), locals.length + 1),
+        stage_1_3_mapper: mapper,
+        stage_1_3_bucket_load_before: getNum(idxOfAny("stage_1_3_bucket_load_before", "bucket_load_before"), null),
+        stage_1_3_bucket_load_after: getNum(idxOfAny("stage_1_3_bucket_load_after", "bucket_load_after"), null),
+        stage_1_3_margin_vs_next_bucket: getNum(idxOfAny("stage_1_3_margin_vs_next_bucket", "bucket_margin"), null),
+        stage_1_4_node: node,
+        stage_1_4_speed_score: getNum(idxOfAny("stage_1_4_speed_score", "speed_score"), null),
+        stage_1_4_est_time: getNum(idxOfAny("stage_1_4_est_time", "est_time"), null),
+        stage_1_5_note: getStr(idxOfAny("stage_1_5_note"), `Imported from ${fileName} for Stage 1.2–1.4 attribution audit.`)
+      },
+      rationale
+    };
+    const posDrv = getExtremeDriver(entry, true);
+    const negDrv = getExtremeDriver(entry, false);
+    entry.top_positive_driver = posDrv ? posDrv.key : null;
+    entry.top_negative_driver = negDrv ? negDrv.key : null;
+    if (!entry.rationale) {
+      const posTxt = posDrv ? `${getXaiFeatureLabel(posDrv.key)} (${fmtMultFactor(posDrv.mult)})` : "baseline";
+      const negTxt = negDrv ? ` offset by ${getXaiFeatureLabel(negDrv.key)} (${fmtMultFactor(negDrv.mult)})` : "";
+      entry.rationale = `${formatChromLabel(chrom)} workload prediction (${fmtCompactReads(predReads)} reads) is primarily driven by ${posTxt}${negTxt}.`;
+    }
+    locals.push(entry);
+  }
+
+  if (!locals.length) return false;
+
+  // Compute global mean |SHAP| and Spearman correlation automatically from TSV rows
+  const meanAbsLogMap = {};
+  const meanAbsReadMap = {};
+  let totalAbsLog = 0;
+  let totalAbsReads = 0;
+  featureNames.forEach((fn) => {
+    const logVals = locals.map((e) => Math.abs(toFiniteNumber(e.shap_log[fn], 0)));
+    const readVals = locals.map((e) => Math.abs(toFiniteNumber(e.shap_reads[fn], 0)));
+    const mLog = logVals.reduce((a, b) => a + b, 0) / locals.length;
+    const mRead = readVals.reduce((a, b) => a + b, 0) / locals.length;
+    meanAbsLogMap[fn] = mLog;
+    meanAbsReadMap[fn] = mRead;
+    totalAbsLog += mLog;
+    totalAbsReads += mRead;
+  });
+
+  const globalImportance = featureNames.map((fn) => {
+    const xs = locals.map((e) => e.features[fn]);
+    const ys = locals.map((e) => (logShapCols.length ? e.shap_log[fn] : e.shap_reads[fn]));
+    const rho = computeSpearmanCorr(xs, ys);
+    const direction = rho == null ? "mixed" : (rho >= 0.2 ? "positive" : rho <= -0.2 ? "negative" : "mixed");
+    return {
+      feature: fn,
+      label: XAI_FEATURE_LABELS[fn] || fn.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()),
+      mean_abs_shap_log: logShapCols.length ? meanAbsLogMap[fn] : null,
+      shap_log_share_pct: logShapCols.length && totalAbsLog > 0 ? (meanAbsLogMap[fn] / totalAbsLog) * 100 : null,
+      mean_abs_shap_reads: readShapCols.length ? meanAbsReadMap[fn] : null,
+      shap_reads_share_pct: readShapCols.length && totalAbsReads > 0 ? (meanAbsReadMap[fn] / totalAbsReads) * 100 : null,
+      mdi_importance: null,
+      mdi_share_pct: null,
+      perm_importance_r2_drop: null,
+      perm_importance_std: null,
+      direction,
+      spearman_corr: rho
+    };
+  });
+
+  // Compute empirical R² across imported rows when actual & predicted reads are present
+  let r2Train = null;
+  const actuals = locals.map((e) => Math.log1p(Math.max(0, e.mapped_reads)));
+  const preds = locals.map((e) => Math.log1p(Math.max(0, e.pred_cost_reads)));
+  const meanAct = actuals.reduce((a, b) => a + b, 0) / locals.length;
+  const ssTot = actuals.reduce((a, y) => a + Math.pow(y - meanAct, 2), 0);
+  const ssRes = actuals.reduce((a, y, idx) => a + Math.pow(y - preds[idx], 2), 0);
+  if (ssTot > 1e-9) r2Train = 1 - ssRes / ssTot;
+
+  XAI_DATA = {
+    schema_version: "1.0",
+    module: "genobalance_xai",
+    title: `Imported SHAP Table (${fileName})`,
+    provenance: `Imported TSV (${fileName})`,
+    model_summary: {
+      model: "RandomForestRegressor",
+      target_transform: "log1p",
+      n_samples: locals.length,
+      features: featureNames,
+      cv_strategy: "TSV Import",
+      r2_cv: null,
+      r2_train: r2Train,
+      base_value_log: locals[0].base_value_log,
+      base_value_reads: locals[0].base_value_reads
+    },
+    efficiency_audit: {
+      tree_shap_max_abs_err_log: logShapCols.length ? maxErrLog : null,
+      coalition_shap_max_abs_err_reads: readShapCols.length ? maxErrReads : null,
+      all_axioms_passed: maxErrLog < 1e-4 && maxErrReads < 1
+    },
+    global_importance: globalImportance,
+    local_explanations: locals,
+    phase3_explanations: (VERIFIED_XAI_DATA && Array.isArray(VERIFIED_XAI_DATA.phase3_explanations))
+      ? VERIFIED_XAI_DATA.phase3_explanations
+      : []
+  };
+
+  isImportedXai = true;
+  xaiGlobalMetric = logShapCols.length ? "shap_log" : "shap_reads";
+  xaiSpaceMode = logShapCols.length ? "log" : "reads";
+  selectedXaiChrom = null;
+  selectedXaiP3Id = null;
+  syncXaiDefaultSelections();
+
+  const pill = document.getElementById("xai-source-pill");
+  const resetBtn = document.getElementById("btn-xai-reset");
+  if (pill) pill.textContent = `Imported TSV (${fileName})`;
+  if (resetBtn) resetBtn.hidden = !VERIFIED_XAI_DATA;
+  renderXaiAll();
+  return true;
+}
+
+function initXaiControls() {
+  const metricBtns = document.querySelectorAll("#xai-metric-tabs .xai-seg-btn");
+  metricBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      xaiGlobalMetric = btn.dataset.xaiMetric || "shap_log";
+      renderXaiGlobal();
+    });
+  });
+
+  const spaceBtns = document.querySelectorAll("#xai-space-tabs .xai-seg-btn");
+  spaceBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      xaiSpaceMode = btn.dataset.xaiSpace || "log";
+      renderXaiWaterfall();
+    });
+  });
+
+  const chromSel = document.getElementById("xai-chrom-select");
+  if (chromSel) {
+    chromSel.addEventListener("change", () => selectXaiChrom(chromSel.value));
+  }
+
+  const p3Sel = document.getElementById("xai-p3-select");
+  if (p3Sel) {
+    p3Sel.addEventListener("change", () => {
+      selectedXaiP3Id = p3Sel.value;
+      renderXaiPhase3();
+    });
+  }
+
+  const resetBtn = document.getElementById("btn-xai-reset");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      if (!VERIFIED_XAI_DATA) return;
+      XAI_DATA = VERIFIED_XAI_DATA;
+      isImportedXai = false;
+      xaiGlobalMetric = "shap_log";
+      xaiSpaceMode = "log";
+      selectedXaiChrom = null;
+      selectedXaiP3Id = null;
+      syncXaiDefaultSelections();
+      const pill = document.getElementById("xai-source-pill");
+      if (pill) pill.textContent = "Verified XAI Audit";
+      resetBtn.hidden = true;
+      renderXaiAll();
+      showToast("Reset Explainable AI view to verified GenoBalance XAI audit");
+    });
+  }
 }
 
 window.addEventListener("DOMContentLoaded", init);

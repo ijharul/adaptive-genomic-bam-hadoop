@@ -43,7 +43,7 @@ jobs:
 
       - name: Validate JSON assets and Vercel configuration
         run: |
-          python -c "import json, pathlib; [json.loads(pathlib.Path(p).read_text(encoding='utf-8')) for p in ('data/phase1_verified.json', 'vercel.json')]; print('JSON validation passed')"
+          python -c "import json, pathlib; [json.loads(pathlib.Path(p).read_text(encoding='utf-8')) for p in ('data/phase1_verified.json', 'data/xai_verified.json', 'vercel.json')]; print('JSON validation passed')"
 
       - name: Run pytest suite
         run: |

@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================
-#  p14.sh — Stage 1.4 Runner: Hardware Discovery & HLPT
-#  Logic  : src/s4_hlpt_scheduler.py
+#  p14.sh — Stage 1.4 Runner: Hardware Discovery, HLPT & XAI Trace Enrichment
+#  Logic  : src/s4_hlpt_scheduler.py, src/s2_xai.py
 # ============================================================
 set -euo pipefail
 PHASE1_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,9 +15,13 @@ echo "=== Phase 1.4 : HLPT Scheduler ==="
 date
 mkdir -p "$LOC"
 
-echo "[1/4] Pulling partition & balance files from HDFS..."
+echo "[1/5] Pulling partition, balance & optional Stage 1.1-1.2 XAI files from HDFS..."
 hdfs dfs -get -f "$HDFS_P1/partition.tsv" "$LOC/partition.tsv"
 hdfs dfs -get -f "$HDFS_P1/balance.json"  "$LOC/balance.json"
+hdfs dfs -get -f "$HDFS_P1/base_profile.tsv" "$LOC/base_profile.tsv" 2>/dev/null || true
+hdfs dfs -get -f "$HDFS_P1/cost_pred.tsv"    "$LOC/cost_pred.tsv"    2>/dev/null || true
+hdfs dfs -get -f "$HDFS_P1/rf_model.pkl"     "$LOC/rf_model.pkl"     2>/dev/null || true
+hdfs dfs -get -f "$HDFS_P1/rf_info.json"     "$LOC/rf_info.json"     2>/dev/null || true
 
 trim_ws() {
   local s="${1//$'\r'/}"
@@ -26,7 +30,7 @@ trim_ws() {
   printf '%s' "$s"
 }
 
-echo "[2/4] Discovering worker nodes & collecting hardware info via SSH..."
+echo "[2/5] Discovering worker nodes & collecting hardware info via SSH..."
 NODE_LIST=()
 if [ -n "${NODES:-}" ]; then
   read -r -a NODE_LIST <<< "${NODES//,/ }"
@@ -95,12 +99,26 @@ for host in "${NODE_LIST[@]}"; do
 done
 cat "$NODE_INFO"
 
-echo "[3/4] Running HLPT Scheduler (src/s4_hlpt_scheduler.py)..."
+echo "[3/5] Running HLPT Scheduler (src/s4_hlpt_scheduler.py)..."
 python3 "$PHASE1_DIR/src/s4_hlpt_scheduler.py" "$LOC"
 
-echo "[4/4] Uploading schedule & results to HDFS..."
+echo "[4/5] Enriching Stage 1.2-1.4 XAI report with LPT & HLPT traces (src/s2_xai.py)..."
+if [ -f "$LOC/base_profile.tsv" ] && [ -f "$LOC/cost_pred.tsv" ]; then
+  python3 "$PHASE1_DIR/src/s2_xai.py" "$LOC" || \
+    echo "WARNING: s2_xai.py enrichment failed; proceeding with Stage 1.4 upload." >&2
+else
+  echo "  Skipping XAI enrichment (base_profile.tsv or cost_pred.tsv not present in $LOC)."
+fi
+
+echo "[5/5] Uploading schedule, results & XAI outputs to HDFS..."
 hdfs dfs -put -f "$LOC/schedule.tsv" "$HDFS_P1/schedule.tsv"
 hdfs dfs -put -f "$LOC/results.json" "$HDFS_P1/results.json"
 hdfs dfs -put -f "$LOC/nodes.tsv"    "$HDFS_P1/nodes.tsv"
+if [ -f "$LOC/xai_report.json" ]; then
+  hdfs dfs -put -f "$LOC/xai_report.json" "$HDFS_P1/xai_report.json"
+fi
+if [ -f "$LOC/xai_shap_values.tsv" ]; then
+  hdfs dfs -put -f "$LOC/xai_shap_values.tsv" "$HDFS_P1/xai_shap_values.tsv"
+fi
 hdfs dfs -ls -h "$HDFS_P1/"
 date

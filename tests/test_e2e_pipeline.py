@@ -22,6 +22,8 @@ Exercises the complete multi-stage genomic analytics pipeline in an isolated
   6. Full Stage 1.1 -> 1.2 -> 1.3 -> 1.4 planning chain (`s1_sampler`,
      `s2_rf_cost`, `s3_partitioner`, `s4_hlpt_scheduler`) verifying end-to-end
      schema compatibility across planning stages.
+  7. End-to-end Explainable AI (`s2_xai.py`) audit integrating Stage 1.1 -> 1.4
+     planning outputs with real Phase 3 (`contigclust.py`) contigs.
 """
 
 from __future__ import annotations
@@ -47,6 +49,7 @@ PHASE2_SRC = REPO_ROOT / "Phase2" / "src"
 PHASE3_SRC = REPO_ROOT / "Phase3" / "src"
 
 S6_VERIFY_SCRIPT = PHASE1_SRC / "s6_verify.py"
+S2_XAI_SCRIPT = PHASE1_SRC / "s2_xai.py"
 P1_MAP_SCRIPT = PHASE1_MR / "p1_map.py"
 P1_RED_SCRIPT = PHASE1_MR / "p1_red.py"
 
@@ -63,6 +66,7 @@ def _load_module(name: str, path: Path):
 split_utils = _load_module("e2e_split_utils", PHASE1_MR / "split_utils.py")
 s1_sampler = _load_module("e2e_s1_sampler", PHASE1_SRC / "s1_sampler.py")
 s2_rf_cost = _load_module("e2e_s2_rf_cost", PHASE1_SRC / "s2_rf_cost.py")
+s2_xai = _load_module("e2e_s2_xai", S2_XAI_SCRIPT)
 s3_partitioner = _load_module("e2e_s3_partitioner", PHASE1_SRC / "s3_partitioner.py")
 s4_hlpt_scheduler = _load_module("e2e_s4_hlpt_scheduler", PHASE1_SRC / "s4_hlpt_scheduler.py")
 seqclust = _load_module("e2e_seqclust", PHASE2_SRC / "seqclust.py")
@@ -632,3 +636,169 @@ def test_e2e_stage1_planning_chain_s1_to_s4(tmp_path, monkeypatch):
     assert sum(int(sr["total_reads"]) for sr in sched_rows) == total_expected_reads
     assert sched_res["hlpt_scheduling"]["makespan"] <= sched_res["static_scheduling"]["makespan"]
     assert sched_res["comparison"]["speedup"] >= 1.0
+
+
+# ---------------------------------------------------------------------------
+# Test 3: End-to-End Stage 1.1 -> 1.4 -> s2_xai + Phase 3 ContigClust Audit
+# ---------------------------------------------------------------------------
+
+
+def test_e2e_stage1_planning_to_xai_with_phase3_contigclust(tmp_path, monkeypatch):
+    """Verify full cross-stage & cross-phase compatibility:
+    s1_sampler -> s2_rf_cost -> s3_partitioner -> s4_hlpt_scheduler -> s2_xai
+    paired with real Phase 1 MR -> Phase 3 ContigClust outputs.
+    """
+    # 1) Generate real Phase 1 MR output and run Phase 3 ContigClust on it
+    reads_by_sample = _build_synthetic_cohort_sam()
+    gt_depths = _compute_independent_mpileup_gt(reads_by_sample)
+    gt_depth_map = {(c, p): d for c, p, d in gt_depths}
+
+    probe_bins = []
+    for start in range(1, 121, 10):
+        end = start + 9
+        weight = sum(gt_depth_map.get(("chr1", pos), 0) for pos in range(start, end + 1)) + 10
+        probe_bins.append(("chr1", start, end, weight))
+    adaptive_maps, _ = split_utils.contiguous_prefix_pack(probe_bins, 3)
+    adaptive_reds, _ = split_utils.contiguous_prefix_pack(probe_bins, 2)
+
+    mr_dir = tmp_path / "mr_xai"
+    mr_dir.mkdir(parents=True, exist_ok=True)
+    adaptive_tsv = _run_mr_simulation(reads_by_sample, adaptive_maps, adaptive_reds, mr_dir, "adaptive")
+
+    p3_out = tmp_path / "p3_xai"
+    run_p3 = getattr(contigclust, "run_contigclust_pipeline", None) or getattr(
+        contigclust, "run_contigclust"
+    )
+    run_p3([adaptive_tsv], p3_out)
+    p3_tsv = p3_out / "contigclust_contigs.tsv"
+    p3_idx = p3_out / "contigclust_index.json"
+    p3_summary = p3_out / "p3_contigclust_summary.json"
+    assert p3_tsv.exists() and p3_idx.exists() and p3_summary.exists()
+
+    with open(p3_tsv, "r", encoding="utf-8") as fh:
+        p3_rows = list(csv.DictReader(fh, delimiter="\t"))
+    assert len(p3_rows) > 0
+
+    # 2) Execute full Stage 1.1 -> 1.2 -> 1.3 -> 1.4 planning chain
+    loc_dir = tmp_path / "p1_xai_chain"
+    loc_dir.mkdir(parents=True, exist_ok=True)
+    chrom_specs = [
+        ("1", 249_250_621, 12_800_000, 77_000, 91.5, 5.10),
+        ("2", 243_199_373, 13_700_000, 73_000, 95.2, 5.60),
+        ("3", 198_022_430, 11_200_000, 54_000, 96.1, 5.65),
+        ("4", 191_154_276, 10_900_000, 54_500, 95.8, 5.70),
+        ("5", 180_915_260, 10_300_000, 53_900, 95.4, 5.68),
+        ("6", 171_115_067, 9_600_000, 48_000, 94.9, 5.61),
+        ("7", 159_138_663, 8_800_000, 44_000, 94.0, 5.53),
+        ("8", 146_364_022, 8_100_000, 40_000, 93.8, 5.52),
+        ("9", 141_213_431, 6_700_000, 38_000, 84.5, 4.74),
+        ("10", 135_534_747, 7_400_000, 35_000, 93.2, 5.45),
+        ("22", 51_304_566, 2_100_000, 18_000, 68.4, 4.09),
+        ("MT", 16_569, 450_000, 2_000, 99.9, 1020.50),
+    ]
+    with open(loc_dir / "idx.txt", "w", encoding="utf-8", newline="\n") as fh:
+        for chrom, length, mapped, unmapped, _, _ in chrom_specs:
+            fh.write(f"{chrom}\t{length}\t{mapped}\t{unmapped}\n")
+        fh.write("*\t0\t0\t12000\n")
+
+    cov_lines = ["#rname\tstartpos\tendpos\tnumreads\tcovbases\tcoverage\tmeandepth\tmeanbaseq\tmeanmapq"]
+    for chrom, length, mapped, _, breadth, depth in chrom_specs:
+        cov_bases = int(length * breadth / 100.0)
+        cov_lines.append(f"{chrom}\t1\t{length}\t{mapped // 50}\t{cov_bases}\t{breadth}\t{depth}\t36.0\t55.0")
+    cov_stdout = "\n".join(cov_lines) + "\n"
+    with monkeypatch.context() as mp:
+        mp.setattr(
+            s1_sampler.subprocess,
+            "run",
+            lambda *args, **kwargs: SimpleNamespace(stdout=cov_stdout, stderr="", returncode=0),
+        )
+        s1_sampler.extract_and_normalize(str(loc_dir))
+
+    s2_rf_cost.train_and_predict(str(loc_dir))
+    s3_partitioner.run_partitioner(str(loc_dir), n_mappers=4)
+    with open(loc_dir / "nodes.tsv", "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("node\tcores\tram_mb\tspeed_score\n")
+        fh.write("node-fast\t8\t16384\t128.0\n")
+        fh.write("node-med\t4\t8192\t32.0\n")
+        fh.write("node-slow\t2\t4096\t8.0\n")
+    s4_hlpt_scheduler.run_scheduler(str(loc_dir))
+
+    # 3) Run s2_xai.py CLI end-to-end on the Stage 1.1-1.4 dir + Phase 3 contigs TSV
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(S2_XAI_SCRIPT),
+            str(loc_dir),
+            "--phase3-input",
+            str(p3_tsv),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, f"s2_xai.py E2E CLI failed:\n{proc.stderr}"
+
+    xai_json_path = loc_dir / "xai_report.json"
+    xai_tsv_path = loc_dir / "xai_shap_values.tsv"
+    assert xai_json_path.exists()
+    assert xai_tsv_path.exists()
+
+    report = json.loads(xai_json_path.read_text(encoding="utf-8"))
+    assert report["module"] == "genobalance_xai"
+    assert report["efficiency_audit"]["all_axioms_passed"] is True
+    assert report["efficiency_audit"]["tree_shap_max_abs_err_log"] < 1e-9
+    assert report["efficiency_audit"]["coalition_shap_max_abs_err_reads"] < 1e-5
+    assert len(report["local_explanations"]) == len(chrom_specs)
+    assert len(report["phase3_explanations"]) == len(p3_rows)
+
+    # Confirm 21-column TSV matches JSON decision traces
+    tsv_lines = xai_tsv_path.read_text(encoding="utf-8").splitlines()
+    assert len(tsv_lines) == 1 + len(chrom_specs)
+    assert tsv_lines[0].split("\t") == s2_xai.TSV_COLUMNS
+
+    chrom_to_mapper: Dict[str, str] = {}
+    with open(loc_dir / "partition.tsv", "r", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            for ch in [c.strip() for c in row["chromosomes"].split(",") if c.strip()]:
+                chrom_to_mapper[ch] = row["mapper_id"]
+
+    mapper_to_node: Dict[str, str] = {}
+    with open(loc_dir / "schedule.tsv", "r", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            parts = row["partitions"].strip()
+            if parts and parts.upper() != "NONE":
+                for mid in [m.strip() for m in parts.split(",") if m.strip()]:
+                    mapper_to_node[mid] = row["node"]
+
+    for entry in report["local_explanations"]:
+        dt = entry["decision_trace"]
+        expected_mapper = chrom_to_mapper[entry["chrom"]]
+        assert dt["stage_1_3_mapper"] == expected_mapper
+        assert dt["stage_1_4_node"] == mapper_to_node[expected_mapper]
+        assert dt["stage_1_3_bucket_load_after"] >= dt["stage_1_3_bucket_load_before"]
+
+    # Confirm Phase 3 explanations align with real contigclust output & counterfactuals flip cleanly
+    p3_class_by_id = {r["contig_id"]: r["class_label"] for r in p3_rows}
+    for exp in report["phase3_explanations"]:
+        assert exp["class_label"] == p3_class_by_id[exp["contig_id"]]
+        m = dict(exp["metrics"])
+        nf = exp["nearest_flip"]
+        if nf["metric"] == "dominant_qual_bin":
+            m["dominant_qual_bin"] = int(round(m["dominant_qual_bin"] + float(nf["delta"])))
+        else:
+            delta = float(nf["delta"])
+            m[nf["metric"]] = float(m[nf["metric"]]) + delta + (0.01 if delta >= 0.0 else -0.01)
+        _, flipped_cls, _ = s2_xai._classify_phase3_contig(
+            mean_cov=float(m["mean_cov"]),
+            indel_pct=float(m["mean_indel_pct"]),
+            mismatch_pct=float(m["mean_mismatch_pct"]),
+            dominant_qual_bin=int(m["dominant_qual_bin"]),
+            match_pct=float(m["mean_match_pct"]),
+            gc_pct=float(m["mean_gc_pct"]),
+        )
+        assert flipped_cls == nf["target_class"]
+
+    # Also confirm s2_xai loads real E2E Phase 3 index and summary JSONs cleanly
+    idx_contigs, _ = s2_xai.load_phase3_contigs(str(p3_idx))
+    assert len(idx_contigs) == len(p3_rows)
+    sum_contigs, _ = s2_xai.load_phase3_contigs(str(p3_summary))
+    assert len(sum_contigs) == 1

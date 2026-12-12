@@ -1414,12 +1414,14 @@ class TestShellScripts:
 
         p12 = (REPO_ROOT / "Phase1" / "p12.sh").read_text(encoding="utf-8")
         assert "python3 -m pip" in p12
+        assert "s2_xai.py" in p12
 
         p14 = (REPO_ROOT / "Phase1" / "p14.sh").read_text(encoding="utf-8")
         assert "BatchMode=yes" in p14
         assert "ConnectTimeout=5" in p14
         assert "1024.0" in p14
-        assert "base_profile.tsv" not in p14
+        assert 'base_profile.tsv" 2>/dev/null || true' in p14
+        assert "s2_xai.py" in p14
         assert "etc/hadoop/workers" in p14
 
         p16 = (REPO_ROOT / "Phase1" / "p16.sh").read_text(encoding="utf-8")
